@@ -260,6 +260,7 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
 
   const dockProps = {
     player: currentPlayer,
+    currentBid: room.current_bid,
     highestBidderTeamCode: room.highest_bidder_team_code,
     isPaused: room.status === 'paused',
     auctionPhase: room.auction_phase,
@@ -270,7 +271,7 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
     increment,
     isHighestBidder,
     canBid: room.status === 'live' && Boolean(currentPlayer),
-    onBid: () => handleAction('auction:bid', { bidAmount: nextBid }),
+    onBid: (bidAmount) => handleAction('auction:bid', { bidAmount: bidAmount ?? nextBid }),
     onOpenPlayersModal: () => setShowPlayersModal(true),
     onOpenPurseModal: () => setShowPurseModal(true),
     onOpenSquads: () => {
@@ -285,7 +286,7 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
     <div
       className={`max-w-6xl mx-auto px-2.5 sm:px-5 animate-enter ${
         isLiveOrPaused
-          ? 'h-[calc(100dvh-3rem)] lg:h-auto flex flex-col pt-2 lg:py-4 gap-2 lg:gap-3'
+          ? 'min-h-[calc(100dvh-3rem)] lg:min-h-0 flex flex-col pt-2 pb-28 lg:py-4 gap-2 lg:gap-3'
           : 'py-3 sm:py-4 space-y-3'
       }`}
     >
@@ -616,8 +617,8 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
                     </div>
                   </div>
 
-                  {/* Mobile Persistent Bottom Thumb-Zone Bid Dock */}
-                  <div className="lg:hidden shrink-0 -mx-2.5">
+                  {/* Mobile Static Fixed Bottom Thumb-Zone Bid Dock */}
+                  <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 shadow-[0_-8px_24px_rgba(0,0,0,0.45)]">
                     <BidDock {...dockProps} />
                   </div>
                 </>

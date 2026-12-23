@@ -6,11 +6,14 @@ export default function ChatFeed({ messages = [], onSend, compact = false }) {
   const [text, setText] = useState('');
   const listRef = useRef(null);
 
+  // Keep only the latest 50 messages so mobile feed never bloats or lags
+  const visibleMessages = messages.slice(-50);
+
   useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [messages.length]);
+  }, [visibleMessages.length]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -23,18 +26,18 @@ export default function ChatFeed({ messages = [], onSend, compact = false }) {
     <div
       className={`flex flex-col overflow-hidden ${
         compact
-          ? 'h-full min-h-0'
+          ? 'h-full min-h-0 max-h-[38dvh]'
           : 'h-full min-h-[300px] max-h-[500px] rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0D1526]'
       }`}
     >
       <div
         ref={listRef}
-        className="flex-1 overflow-y-auto px-3 py-2 space-y-1.5 text-xs sm:text-sm"
+        className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-1.5 text-xs sm:text-sm"
       >
-        {messages.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-500">No messages yet.</div>
+        {visibleMessages.length === 0 ? (
+          <div className="py-6 text-center text-xs text-slate-500">No messages yet.</div>
         ) : (
-          messages.map((m) => {
+          visibleMessages.map((m) => {
             if (m.is_system) {
               const lower = m.message.toLowerCase();
               const isSold = lower.includes('bought');

@@ -115,7 +115,7 @@ class RoomManager {
         ORDER BY p.set_order ASC, p.player_order ASC
       `, [room.id]),
       query('SELECT * FROM trades WHERE room_id = $1 ORDER BY created_at DESC LIMIT 100', [room.id]),
-      query('SELECT * FROM chat_messages WHERE room_id = $1 ORDER BY created_at ASC LIMIT 200', [room.id])
+      query('SELECT * FROM (SELECT * FROM chat_messages WHERE room_id = $1 ORDER BY created_at DESC LIMIT 60) sub ORDER BY created_at ASC', [room.id])
     ]);
 
     const playersByTeam = {};

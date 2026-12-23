@@ -3,8 +3,16 @@ import { Gavel, List, User, Wallet } from 'lucide-react';
 import { formatLakhs, getCountryFlag } from '../utils/formatters.js';
 import { TEAM_MAP } from '../constants/teams.js';
 
+const HIKE_OPTIONS = [
+  { label: '+1 Cr', lakhs: 100 },
+  { label: '+5 Cr', lakhs: 500 },
+  { label: '+10 Cr', lakhs: 1000 },
+  { label: '+15 Cr', lakhs: 1500 }
+];
+
 export function BidDock({
   player,
+  currentBid = 0,
   highestBidderTeamCode,
   isPaused = false,
   auctionPhase = 'normal',
@@ -28,7 +36,15 @@ export function BidDock({
     setSubmitting(false);
   }, [player?.player_id]);
 
-  const bidBlockReason = useMemo(() => {
+  const maxAffordableBid = useMemo(() => {
+    if (!myTeam) return 0;
+    const minSquad = settings?.minSquad ?? 18;
+    const remainingSlots = Math.max(0, minSquad - (myTeam.squadCount + 1));
+    const reserveNeeded = remainingSlots * 30;
+    return Math.max(0, myTeam.remaining_purse - reserveNeeded);
+  }, [myTeam, settings]);
+
+  const getBlockReasonForAmount = (amount) => {
     if (!player) return 'Waiting for player';
     if (isPaused) return 'Paused';
     if (!canBid) return 'Bidding closed';
@@ -47,98 +63,127 @@ export function BidDock({
     if (player.is_overseas && myTeam?.overseasCount >= 8) {
       return '8/8 Overseas Limit';
     }
-    if (myTeam && myTeam.remaining_purse < nextBid) {
+    if (myTeam && myTeam.remaining_purse < amount) {
       return 'Insufficient Purse';
     }
-    if (myTeam) {
+    if (amount > maxAffordableBid) {
       const remainingSlots = Math.max(0, minSquad - (myTeam.squadCount + 1));
-      const reserveNeeded = remainingSlots * 30;
-      if (myTeam.remaining_purse - nextBid < reserveNeeded) {
-        return `Reserve ₹${reserveNeeded}L`;
-      }
+      return `Reserve ₹${remainingSlots * 30}L`;
     }
     return null;
-  }, [player, isPaused, canBid, isSpectator, isHighestBidder, myTeam, settings, auctionPhase, nextBid]);
+  };
 
-  const handleSeamlessBid = async () => {
-    if (submitting || bidBlockReason || isSpectator) return;
+  const bidBlockReason = getBlockReasonForAmount(nextBid);
+
+  const handleSeamlessBid = async (amount) => {
+    const target = amount ?? nextBid;
+    if (submitting || getBlockReasonForAmount(target) || isSpectator) return;
     setSubmitting(true);
     try {
-      await onBid?.();
+      await onBid?.(target);
     } finally {
       setTimeout(() => setSubmitting(false), 180);
     }
   };
 
   const highestTeam = highestBidderTeamCode ? TEAM_MAP[highestBidderTeamCode] : null;
+  const hikeBase = currentBid > 0 ? currentBid : (player?.base_price || 0);
 
   return (
-    <div className="px-3 py-2.5 sm:px-4 bg-white dark:bg-[#0B1324] border-t border-slate-200 dark:border-slate-800/90 flex items-center justify-between gap-2">
-      <div className="shrink-0">
-        {isSpectator ? (
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            <span className="font-semibold text-slate-800 dark:text-slate-200 block">Spectator</span>
-            <span className="text-[10px]">View Only</span>
-          </div>
-        ) : (
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            Purse
-            <span className="font-display font-bold text-sm tabular-nums text-emerald-400 block leading-tight">
-              {formatLakhs(myTeam?.remaining_purse)}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {isSpectator ? (
-        <button
-          type="button"
-          onClick={() => lateJoinEnabled && occupiedCount < 10 && onOpenSquads?.()}
-          disabled={!lateJoinEnabled || occupiedCount >= 10}
-          className="touch-manipulation flex-1 py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E36] disabled:opacity-50 text-slate-700 dark:text-slate-200 font-display font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-1.5"
-        >
-          <Gavel className="w-3.5 h-3.5 shrink-0 opacity-75" />
-          <span className="truncate">
-            {lateJoinEnabled && occupiedCount < 10
-              ? 'Claim a Team to Bid'
-              : `Bid ${formatLakhs(nextBid)} (Spectator)`}
+    <div className="bg-white dark:bg-[#0B1324] border-t border-slate-200 dark:border-slate-800/90">
+      {/* Quick Hike Options Row (Owner Only, when live/active) */}
+      {!isSpectator && player && (
+        <div className="px-3 pt-2 pb-1 sm:px-4 flex items-center gap-1.5 overflow-x-auto">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 shrink-0 mr-0.5">
+            Hike:
           </span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={handleSeamlessBid}
-          disabled={Boolean(bidBlockReason) || submitting}
-          className="touch-manipulation flex-1 py-2.5 px-3.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 disabled:bg-slate-200 dark:disabled:bg-slate-800/90 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed text-slate-950 font-display font-bold text-sm sm:text-base active:scale-[0.98] transition flex items-center justify-center gap-1.5 shadow-sm"
-        >
-          <Gavel className="w-4 h-4 shrink-0" />
-          <span className="truncate">
-            {bidBlockReason
-              ? bidBlockReason
-              : highestTeam
-              ? `BID ${formatLakhs(nextBid)} (+${formatLakhs(increment).replace('₹', '')})`
-              : `BID ${formatLakhs(nextBid)}`}
-          </span>
-        </button>
+          {HIKE_OPTIONS.map((opt) => {
+            const hikeTarget = hikeBase + opt.lakhs;
+            const disabled = Boolean(getBlockReasonForAmount(hikeTarget)) || submitting;
+            return (
+              <button
+                key={opt.lakhs}
+                type="button"
+                disabled={disabled}
+                onClick={() => handleSeamlessBid(hikeTarget)}
+                title={`Jump bid to ${formatLakhs(hikeTarget)}`}
+                className="touch-manipulation px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E36] hover:border-cyan-400/70 hover:text-cyan-400 disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-200 shrink-0 transition"
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       )}
 
-      <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={onOpenPurseModal}
-          className="touch-manipulation p-2.5 rounded-xl border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E36] hover:border-cyan-400/50 text-slate-600 dark:text-slate-200 transition"
-          title="All Franchises Purse & Squads"
-        >
-          <Wallet className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onOpenPlayersModal}
-          className="touch-manipulation p-2.5 rounded-xl border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E36] hover:border-cyan-400/50 text-slate-600 dark:text-slate-200 transition"
-          title="View Sets & Players"
-        >
-          <List className="w-4 h-4" />
-        </button>
+      {/* Main Static Bid Row */}
+      <div className="px-3 py-2 sm:px-4 flex items-center justify-between gap-2">
+        <div className="shrink-0">
+          {isSpectator ? (
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="font-semibold text-slate-800 dark:text-slate-200 block">Spectator</span>
+              <span className="text-[10px]">View Only</span>
+            </div>
+          ) : (
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Purse
+              <span className="font-display font-bold text-sm tabular-nums text-emerald-400 block leading-tight">
+                {formatLakhs(myTeam?.remaining_purse)}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {isSpectator ? (
+          <button
+            type="button"
+            onClick={() => lateJoinEnabled && occupiedCount < 10 && onOpenSquads?.()}
+            disabled={!lateJoinEnabled || occupiedCount >= 10}
+            className="touch-manipulation flex-1 py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E36] disabled:opacity-50 text-slate-700 dark:text-slate-200 font-display font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-1.5"
+          >
+            <Gavel className="w-3.5 h-3.5 shrink-0 opacity-75" />
+            <span className="truncate">
+              {lateJoinEnabled && occupiedCount < 10
+                ? 'Claim a Team to Bid'
+                : `Bid ${formatLakhs(nextBid)} (Spectator)`}
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleSeamlessBid(nextBid)}
+            disabled={Boolean(bidBlockReason) || submitting}
+            className="touch-manipulation flex-1 py-2.5 px-3.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 disabled:bg-slate-200 dark:disabled:bg-slate-800/90 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed text-slate-950 font-display font-bold text-sm sm:text-base active:scale-[0.98] transition flex items-center justify-center gap-1.5 shadow-sm"
+          >
+            <Gavel className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {bidBlockReason
+                ? bidBlockReason
+                : highestTeam
+                ? `BID ${formatLakhs(nextBid)} (+${formatLakhs(increment).replace('₹', '')})`
+                : `BID ${formatLakhs(nextBid)}`}
+            </span>
+          </button>
+        )}
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenPurseModal}
+            className="touch-manipulation p-2.5 rounded-xl border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E36] hover:border-cyan-400/50 text-slate-600 dark:text-slate-200 transition"
+            title="All Franchises Purse & Squads"
+          >
+            <Wallet className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenPlayersModal}
+            className="touch-manipulation p-2.5 rounded-xl border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E36] hover:border-cyan-400/50 text-slate-600 dark:text-slate-200 transition"
+            title="View Sets & Players"
+          >
+            <List className="w-4 h-4" />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -195,7 +240,6 @@ export default function PlayerCard({
 
   return (
     <div className="rounded-xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0D1526] shadow-sm overflow-hidden">
-      {/* Flush Progress Bar */}
       <div className="h-1 w-full bg-slate-200 dark:bg-[#060B16] overflow-hidden">
         <div
           className={`h-full transition-colors duration-200 ${
@@ -211,7 +255,6 @@ export default function PlayerCard({
         </div>
       ) : (
         <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3.5">
-          {/* Portrait with Corner Timer Pill (Design A) */}
           <div className="relative shrink-0">
             <div className="w-14 h-16 sm:w-16 sm:h-20 rounded-xl bg-slate-100 dark:bg-[#131E36] border border-slate-200 dark:border-slate-700/80 flex items-center justify-center overflow-hidden">
               {player.image_url && !imgError ? (
@@ -238,7 +281,6 @@ export default function PlayerCard({
             </span>
           </div>
 
-          {/* Player Details & Current Bid */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-400 mb-0.5">
               <span className="font-semibold text-cyan-500 dark:text-cyan-400">{player.role}</span>
@@ -280,7 +322,6 @@ export default function PlayerCard({
         </div>
       )}
 
-      {/* Last 3 Bids Mini-Trail */}
       {player && recentBids.length > 0 && (
         <div className="px-3.5 py-1 sm:px-4 border-t border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#080F1D] flex items-center gap-1.5 overflow-x-auto text-[11px] text-slate-400">
           {recentBids.map((b, idx) => {

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   getBidIncrement,
   getNextBidAmount,
-  getRequiredReserve,
   validateBid,
   validateTrade
 } from '../src/engine/auctionRules.js';
@@ -22,11 +21,11 @@ test('getNextBidAmount handles opening vs subsequent bids', () => {
   assert.equal(getNextBidAmount(100, 115, 'MI'), 130);
 });
 
-test('validateBid blocks overseas limit, max squad, and min-squad reserve', () => {
+test('validateBid supports jump hikes and enforces overseas/reserve limits', () => {
   const baseRoom = {
     status: 'live',
-    current_bid: 0,
-    highest_bidder_team_code: null,
+    current_bid: 200,
+    highest_bidder_team_code: 'MI',
     auction_phase: 'normal',
     settings: { minSquad: 18, maxSquad: 25 }
   };
@@ -38,7 +37,7 @@ test('validateBid blocks overseas limit, max squad, and min-squad reserve', () =
     team: { team_code: 'CSK', remaining_purse: 10000 },
     squadPlayers: fullOverseasSquad,
     currentPlayer: { base_price: 200, is_overseas: true },
-    bidAmount: 200
+    bidAmount: 225
   });
   assert.equal(osRes.valid, false);
   assert.match(osRes.reason, /Overseas/i);
@@ -46,28 +45,30 @@ test('validateBid blocks overseas limit, max squad, and min-squad reserve', () =
   // Min-squad reserve check: 0 players, minSquad 18 -> must reserve 17 * 30 = 510L
   const reserveRes = validateBid({
     room: baseRoom,
-    team: { team_code: 'MI', remaining_purse: 600 },
+    team: { team_code: 'RCB', remaining_purse: 600 },
     squadPlayers: [],
     currentPlayer: { base_price: 200, is_overseas: false },
-    bidAmount: 200
+    bidAmount: 225
   });
   assert.equal(reserveRes.valid, false);
   assert.match(reserveRes.reason, /reserve/i);
 
-  // Valid bid
-  const okRes = validateBid({
+  // Valid jump hike (+5 Cr = 500L -> 700L total)
+  const hikeRes = validateBid({
     room: baseRoom,
     team: { team_code: 'RCB', remaining_purse: 12000 },
     squadPlayers: [],
     currentPlayer: { base_price: 200, is_overseas: false },
-    bidAmount: 200
+    bidAmount: 700
   });
-  assert.equal(okRes.valid, true);
+  assert.equal(hikeRes.valid, true);
 });
 
-test('validateTrade blocks cash-only trades and overseas overflow', () => {
+test('validateTrade allows all-cash player buys and blocks empty cash-only gifts', () => {
   const room = { status: 'live', settings: { minSquad: 18, maxSquad: 25 } };
-  const cashOnly = validateTrade({
+
+  // Pure no-player cash gift blocked
+  const noPlayers = validateTrade({
     room,
     proposerTeam: { team_code: 'CSK', remaining_purse: 5000 },
     targetTeam: { team_code: 'MI', remaining_purse: 5000 },
@@ -75,21 +76,36 @@ test('validateTrade blocks cash-only trades and overseas overflow', () => {
     targetSquad: [{ player_id: 2, is_overseas: false }],
     offerPlayerIds: [],
     offerCash: 100,
-    requestPlayerIds: [2],
+    requestPlayerIds: [],
     requestCash: 0
   });
-  assert.equal(cashOnly.valid, false);
+  assert.equal(noPlayers.valid, false);
 
-  const valid = validateTrade({
+  // All-cash player purchase allowed (CSK pays 5Cr for MI's player 2)
+  const allCashBuy = validateTrade({
     room,
     proposerTeam: { team_code: 'CSK', remaining_purse: 5000 },
     targetTeam: { team_code: 'MI', remaining_purse: 5000 },
     proposerSquad: [{ player_id: 1, is_overseas: false }],
-    targetSquad: [{ player_id: 2, is_overseas: true }],
-    offerPlayerIds: [1],
-    offerCash: 50,
+    targetSquad: [{ player_id: 2, is_overseas: false }],
+    offerPlayerIds: [],
+    offerCash: 500,
     requestPlayerIds: [2],
     requestCash: 0
   });
-  assert.equal(valid.valid, true);
+  assert.equal(allCashBuy.valid, true);
+
+  // Player + Cash swap allowed (Rohit 5Cr + 3Cr cash for Kohli 8Cr)
+  const swapWithCash = validateTrade({
+    room,
+    proposerTeam: { team_code: 'CSK', remaining_purse: 5000 },
+    targetTeam: { team_code: 'SRH', remaining_purse: 5000 },
+    proposerSquad: [{ player_id: 1, is_overseas: false }],
+    targetSquad: [{ player_id: 2, is_overseas: false }],
+    offerPlayerIds: [1],
+    offerCash: 300,
+    requestPlayerIds: [2],
+    requestCash: 0
+  });
+  assert.equal(swapWithCash.valid, true);
 });

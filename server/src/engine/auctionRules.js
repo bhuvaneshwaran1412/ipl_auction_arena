@@ -30,6 +30,7 @@ export function getRequiredReserve(projectedSquadSize, minSquadSize) {
 
 /**
  * Authoritative server-side bid validation.
+ * Supports standard auto-increment bids as well as higher jump/hike bids (+1Cr, +5Cr, +10Cr, +15Cr).
  */
 export function validateBid({
   room,
@@ -47,14 +48,17 @@ export function validateBid({
   if (room.highest_bidder_team_code === team.team_code) {
     return { valid: false, reason: 'Your team already holds the highest bid.' };
   }
+  if (!Number.isInteger(bidAmount) || bidAmount <= 0) {
+    return { valid: false, reason: 'Bid amount must be a valid whole number.' };
+  }
 
-  const expectedBid = getNextBidAmount(
+  const minExpectedBid = getNextBidAmount(
     currentPlayer.base_price,
     room.current_bid,
     room.highest_bidder_team_code
   );
-  if (bidAmount !== expectedBid) {
-    return { valid: false, reason: `Bid must be exactly ₹${expectedBid} L.` };
+  if (bidAmount < minExpectedBid) {
+    return { valid: false, reason: `Bid must be at least ₹${minExpectedBid} L.` };
   }
 
   const settings = room.settings || {};
@@ -91,6 +95,9 @@ export function validateBid({
 
 /**
  * Authoritative server-side trade validation.
+ * Supports:
+ * 1. Player-for-player (with optional cash on either side)
+ * 2. All-cash player purchase/sale (0 players + cash on one side for >=1 player on the other)
  */
 export function validateTrade({
   room,
@@ -112,8 +119,14 @@ export function validateTrade({
   if (offerCash < 0 || requestCash < 0 || !Number.isInteger(offerCash) || !Number.isInteger(requestCash)) {
     return { valid: false, reason: 'Cash amounts must be non-negative whole numbers (in Lakhs).' };
   }
-  if (offerPlayerIds.length === 0 || requestPlayerIds.length === 0) {
-    return { valid: false, reason: 'Cash-only transfers are prohibited. Both sides must include at least one player.' };
+  if (offerPlayerIds.length === 0 && requestPlayerIds.length === 0) {
+    return { valid: false, reason: 'At least one player must be part of the trade.' };
+  }
+  if (offerPlayerIds.length === 0 && offerCash <= 0) {
+    return { valid: false, reason: 'All-cash buy must include cash in return for the requested player.' };
+  }
+  if (requestPlayerIds.length === 0 && requestCash <= 0) {
+    return { valid: false, reason: 'Must request either a player or cash in return.' };
   }
 
   const proposerIds = new Set(proposerSquad.map((p) => p.player_id));
@@ -133,15 +146,14 @@ export function validateTrade({
   const offeredPlayers = proposerSquad.filter((p) => offerPlayerIds.includes(p.player_id));
   const requestedPlayers = targetSquad.filter((p) => requestPlayerIds.includes(p.player_id));
 
-  // Net cash check
   const proposerNewPurse = proposerTeam.remaining_purse - offerCash + requestCash;
   const targetNewPurse = targetTeam.remaining_purse - requestCash + offerCash;
 
   if (proposerNewPurse < 0) {
-    return { valid: false, reason: `${proposerTeam.team_code} does not have enough purse for the cash component.` };
+    return { valid: false, reason: `${proposerTeam.team_code} does not have enough purse for this cash amount.` };
   }
   if (targetNewPurse < 0) {
-    return { valid: false, reason: `${targetTeam.team_code} does not have enough purse for the cash component.` };
+    return { valid: false, reason: `${targetTeam.team_code} does not have enough purse for this cash amount.` };
   }
 
   const settings = room.settings || {};
