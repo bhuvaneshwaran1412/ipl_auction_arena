@@ -94,10 +94,38 @@ export function validateBid({
 }
 
 /**
+ * Symmetric player-price settlement + agreed cash calculation.
+ * Each player carries their original auction sold_price:
+ * - Giving a player refunds their sold_price to the giver's purse.
+ * - Receiving a player deducts their sold_price from the receiver's purse.
+ * - Agreed offerCash moves from proposer -> target; requestCash moves target -> proposer.
+ * Proposer vs target identity never biases player-price accounting.
+ */
+export function calculateTradeSettlement({
+  offeredPlayers = [],
+  requestedPlayers = [],
+  offerCash = 0,
+  requestCash = 0
+}) {
+  const offeredPlayersPrice = offeredPlayers.reduce((sum, p) => sum + Number(p.sold_price || 0), 0);
+  const requestedPlayersPrice = requestedPlayers.reduce((sum, p) => sum + Number(p.sold_price || 0), 0);
+
+  const proposerNetDelta = (offeredPlayersPrice - requestedPlayersPrice) + (Number(requestCash) - Number(offerCash));
+  const targetNetDelta = (requestedPlayersPrice - offeredPlayersPrice) + (Number(offerCash) - Number(requestCash));
+
+  return {
+    offeredPlayersPrice,
+    requestedPlayersPrice,
+    proposerNetDelta,
+    targetNetDelta
+  };
+}
+
+/**
  * Authoritative server-side trade validation.
  * Supports:
- * 1. Player-for-player (with optional cash on either side)
- * 2. All-cash player purchase/sale (0 players + cash on one side for >=1 player on the other)
+ * 1. Player-for-player with automatic player-price settlement (+ optional agreed cash)
+ * 2. All-cash player purchase/sale (0 players on one side for >=1 player on the other)
  */
 export function validateTrade({
   room,
@@ -122,12 +150,6 @@ export function validateTrade({
   if (offerPlayerIds.length === 0 && requestPlayerIds.length === 0) {
     return { valid: false, reason: 'At least one player must be part of the trade.' };
   }
-  if (offerPlayerIds.length === 0 && offerCash <= 0) {
-    return { valid: false, reason: 'All-cash buy must include cash in return for the requested player.' };
-  }
-  if (requestPlayerIds.length === 0 && requestCash <= 0) {
-    return { valid: false, reason: 'Must request either a player or cash in return.' };
-  }
 
   const proposerIds = new Set(proposerSquad.map((p) => p.player_id));
   const targetIds = new Set(targetSquad.map((p) => p.player_id));
@@ -146,14 +168,21 @@ export function validateTrade({
   const offeredPlayers = proposerSquad.filter((p) => offerPlayerIds.includes(p.player_id));
   const requestedPlayers = targetSquad.filter((p) => requestPlayerIds.includes(p.player_id));
 
-  const proposerNewPurse = proposerTeam.remaining_purse - offerCash + requestCash;
-  const targetNewPurse = targetTeam.remaining_purse - requestCash + offerCash;
+  const settlement = calculateTradeSettlement({
+    offeredPlayers,
+    requestedPlayers,
+    offerCash,
+    requestCash
+  });
+
+  const proposerNewPurse = proposerTeam.remaining_purse + settlement.proposerNetDelta;
+  const targetNewPurse = targetTeam.remaining_purse + settlement.targetNetDelta;
 
   if (proposerNewPurse < 0) {
-    return { valid: false, reason: `${proposerTeam.team_code} does not have enough purse for this cash amount.` };
+    return { valid: false, reason: `${proposerTeam.team_code} does not have enough purse for this trade settlement.` };
   }
   if (targetNewPurse < 0) {
-    return { valid: false, reason: `${targetTeam.team_code} does not have enough purse for this cash amount.` };
+    return { valid: false, reason: `${targetTeam.team_code} does not have enough purse for this trade settlement.` };
   }
 
   const settings = room.settings || {};
@@ -194,5 +223,5 @@ export function validateTrade({
     return { valid: false, reason: `${targetTeam.team_code} would exceed the ${AUCTION_CONSTANTS.MAX_OVERSEAS} overseas player limit.` };
   }
 
-  return { valid: true };
+  return { valid: true, settlement };
 }

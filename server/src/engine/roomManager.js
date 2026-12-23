@@ -1,7 +1,14 @@
 import { customAlphabet } from 'nanoid';
+import { randomUUID } from 'crypto';
 import { pool, query, withTransaction } from '../db/pool.js';
 import { AUCTION_CONSTANTS, TEAM_MAP, TEAMS } from '../constants/teams.js';
-import { getNextBidAmount, getRequiredReserve, validateBid, validateTrade } from './auctionRules.js';
+import {
+  calculateTradeSettlement,
+  getNextBidAmount,
+  getRequiredReserve,
+  validateBid,
+  validateTrade
+} from './auctionRules.js';
 
 const generateRoomCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 6);
 
@@ -275,6 +282,7 @@ class RoomManager {
         // If original host reconnects, restore their main host status
         if (room.host_session_id === sessionId) {
           this.clearTimer(this.hostTransferTimers, code);
+          await query("UPDATE participants SET role = 'host' WHERE id = $1", [existing.id]);
           if (room.temp_host_session_id) {
             await query('UPDATE rooms SET temp_host_session_id = NULL WHERE id = $1', [room.id]);
             await this.addSystemMessage(room.id, `Original host ${cleanName} reconnected and resumed control.`);
@@ -1196,73 +1204,151 @@ class RoomManager {
       }
 
       if (action === 'accept') {
-        const [proposerTeamRes, targetTeamRes, proposerSquadRes, targetSquadRes] = await Promise.all([
-          query('SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2', [room.id, trade.proposer_team]),
-          query('SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2', [room.id, trade.target_team]),
-          query("SELECT rp.*, p.is_overseas FROM room_players rp JOIN players p ON p.id = rp.player_id WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'", [room.id, trade.proposer_team]),
-          query("SELECT rp.*, p.is_overseas FROM room_players rp JOIN players p ON p.id = rp.player_id WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'", [room.id, trade.target_team])
-        ]);
-
-        const check = validateTrade({
-          room,
-          proposerTeam: proposerTeamRes.rows[0],
-          targetTeam: targetTeamRes.rows[0],
-          proposerSquad: proposerSquadRes.rows,
-          targetSquad: targetSquadRes.rows,
-          offerPlayerIds: trade.offer_player_ids,
-          offerCash: trade.offer_cash,
-          requestPlayerIds: trade.request_player_ids,
-          requestCash: trade.request_cash
-        });
-
-        if (!check.valid) throw new Error(check.reason);
+        const transactionId = randomUUID();
 
         await withTransaction(async (client) => {
-          // Swap players
-          if (trade.offer_player_ids.length > 0) {
-            await client.query(
-              `UPDATE room_players SET team_code = $1, available_for_trade = FALSE
-               WHERE room_id = $2 AND player_id = ANY($3::int[])`,
-              [trade.target_team, room.id, trade.offer_player_ids]
-            );
-          }
-          if (trade.request_player_ids.length > 0) {
-            await client.query(
-              `UPDATE room_players SET team_code = $1, available_for_trade = FALSE
-               WHERE room_id = $2 AND player_id = ANY($3::int[])`,
-              [trade.proposer_team, room.id, trade.request_player_ids]
-            );
+          // 1. Lock the trade row and enforce strict idempotency
+          const lockedTradeRes = await client.query(
+            'SELECT * FROM trades WHERE id = $1 AND room_id = $2 FOR UPDATE',
+            [tradeId, room.id]
+          );
+          const lockedTrade = lockedTradeRes.rows[0];
+          if (!lockedTrade || lockedTrade.status !== 'pending' || lockedTrade.settled_at) {
+            throw new Error('Trade has already been processed.');
           }
 
-          // Update purses atomically
-          const proposerNetDelta = trade.request_cash - trade.offer_cash;
-          const targetNetDelta = trade.offer_cash - trade.request_cash;
+          // 2. Lock both team rows in deterministic order to prevent deadlocks
+          const teamCodesSorted = [lockedTrade.proposer_team, lockedTrade.target_team].sort();
+          const lockedTeamsRes = await client.query(
+            'SELECT * FROM room_teams WHERE room_id = $1 AND team_code = ANY($2::text[]) FOR UPDATE',
+            [room.id, teamCodesSorted]
+          );
+          const teamByCode = Object.fromEntries(lockedTeamsRes.rows.map((t) => [t.team_code, t]));
+          const proposerTeam = teamByCode[lockedTrade.proposer_team];
+          const targetTeam = teamByCode[lockedTrade.target_team];
+          if (!proposerTeam || !targetTeam) {
+            throw new Error('One of the trading teams could not be found.');
+          }
 
+          // 3. Lock all sold players on both squads to guarantee atomic ownership & original price lookup
+          const [proposerSquadRes, targetSquadRes] = await Promise.all([
+            client.query(
+              `SELECT rp.*, p.is_overseas, p.name
+               FROM room_players rp
+               JOIN players p ON p.id = rp.player_id
+               WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'
+               FOR UPDATE OF rp`,
+              [room.id, lockedTrade.proposer_team]
+            ),
+            client.query(
+              `SELECT rp.*, p.is_overseas, p.name
+               FROM room_players rp
+               JOIN players p ON p.id = rp.player_id
+               WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'
+               FOR UPDATE OF rp`,
+              [room.id, lockedTrade.target_team]
+            )
+          ]);
+
+          // 4. Validate ownership, squad/overseas limits, and purse settlement using locked state
+          const check = validateTrade({
+            room,
+            proposerTeam,
+            targetTeam,
+            proposerSquad: proposerSquadRes.rows,
+            targetSquad: targetSquadRes.rows,
+            offerPlayerIds: lockedTrade.offer_player_ids,
+            offerCash: lockedTrade.offer_cash,
+            requestPlayerIds: lockedTrade.request_player_ids,
+            requestCash: lockedTrade.request_cash
+          });
+
+          if (!check.valid) throw new Error(check.reason);
+
+          const {
+            offeredPlayersPrice,
+            requestedPlayersPrice,
+            proposerNetDelta,
+            targetNetDelta
+          } = check.settlement;
+
+          const proposerPurseBefore = proposerTeam.remaining_purse;
+          const targetPurseBefore = targetTeam.remaining_purse;
+          const proposerPurseAfter = proposerPurseBefore + proposerNetDelta;
+          const targetPurseAfter = targetPurseBefore + targetNetDelta;
+
+          // 5. Mark trade accepted atomically (idempotency guard)
+          const acceptRes = await client.query(
+            `UPDATE trades
+             SET status = 'accepted', transaction_id = $1, settled_at = NOW(), resolved_at = NOW()
+             WHERE id = $2 AND status = 'pending' AND settled_at IS NULL
+             RETURNING *`,
+            [transactionId, lockedTrade.id]
+          );
+          if (acceptRes.rowCount !== 1) {
+            throw new Error('Trade has already been settled.');
+          }
+
+          // 6. Transfer player ownership (preserving original auction sold_price)
+          if (lockedTrade.offer_player_ids.length > 0) {
+            await client.query(
+              `UPDATE room_players SET team_code = $1, available_for_trade = FALSE
+               WHERE room_id = $2 AND player_id = ANY($3::int[]) AND team_code = $4`,
+              [lockedTrade.target_team, room.id, lockedTrade.offer_player_ids, lockedTrade.proposer_team]
+            );
+          }
+          if (lockedTrade.request_player_ids.length > 0) {
+            await client.query(
+              `UPDATE room_players SET team_code = $1, available_for_trade = FALSE
+               WHERE room_id = $2 AND player_id = ANY($3::int[]) AND team_code = $4`,
+              [lockedTrade.proposer_team, room.id, lockedTrade.request_player_ids, lockedTrade.target_team]
+            );
+          }
+
+          // 7. Apply atomic purse updates
           await client.query(
-            `UPDATE room_teams SET remaining_purse = remaining_purse + $1, spent_purse = spent_purse - $1
+            `UPDATE room_teams
+             SET remaining_purse = remaining_purse + $1, spent_purse = spent_purse - $1
              WHERE room_id = $2 AND team_code = $3`,
-            [proposerNetDelta, room.id, trade.proposer_team]
+            [proposerNetDelta, room.id, lockedTrade.proposer_team]
           );
           await client.query(
-            `UPDATE room_teams SET remaining_purse = remaining_purse + $1, spent_purse = spent_purse - $1
+            `UPDATE room_teams
+             SET remaining_purse = remaining_purse + $1, spent_purse = spent_purse - $1
              WHERE room_id = $2 AND team_code = $3`,
-            [targetNetDelta, room.id, trade.target_team]
+            [targetNetDelta, room.id, lockedTrade.target_team]
           );
 
-          await client.query("UPDATE trades SET status = 'accepted', resolved_at = NOW() WHERE id = $1", [trade.id]);
+          // 8. Record immutable transaction audit log
+          await client.query(
+            `INSERT INTO trade_transactions (
+              room_id, trade_id, transaction_id, proposer_team, target_team,
+              offered_players_price, requested_players_price, offer_cash, request_cash,
+              proposer_net_delta, target_net_delta,
+              proposer_purse_before, proposer_purse_after,
+              target_purse_before, target_purse_after
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+            [
+              room.id, lockedTrade.id, transactionId, lockedTrade.proposer_team, lockedTrade.target_team,
+              offeredPlayersPrice, requestedPlayersPrice, lockedTrade.offer_cash, lockedTrade.request_cash,
+              proposerNetDelta, targetNetDelta,
+              proposerPurseBefore, proposerPurseAfter,
+              targetPurseBefore, targetPurseAfter
+            ]
+          );
 
-          // Cancel other pending trades involving any of the swapped players
-          const allSwappedIds = [...trade.offer_player_ids, ...trade.request_player_ids];
+          // 9. Cancel other pending trades involving any of the swapped players
+          const allSwappedIds = [...lockedTrade.offer_player_ids, ...lockedTrade.request_player_ids];
           await client.query(
             `UPDATE trades SET status = 'cancelled', resolved_at = NOW()
              WHERE room_id = $1 AND status = 'pending' AND id != $2
              AND (offer_player_ids && $3::int[] OR request_player_ids && $3::int[])`,
-            [room.id, trade.id, allSwappedIds]
+            [room.id, lockedTrade.id, allSwappedIds]
           );
 
           await this.addSystemMessage(
             room.id,
-            `Trade between ${TEAM_MAP[trade.proposer_team].city} and ${TEAM_MAP[trade.target_team].city} completed!`,
+            `Trade completed: ${TEAM_MAP[lockedTrade.proposer_team].city} (${proposerNetDelta >= 0 ? '+' : '-'}${formatLakhs(Math.abs(proposerNetDelta))}) ⇄ ${TEAM_MAP[lockedTrade.target_team].city} (${targetNetDelta >= 0 ? '+' : '-'}${formatLakhs(Math.abs(targetNetDelta))}).`,
             client
           );
         });

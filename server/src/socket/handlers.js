@@ -34,6 +34,18 @@ export function registerSocketHandlers(io) {
       return roomManager.joinRoom({ roomCode: code, sessionId, username });
     }));
 
+    socket.on('room:leave', wrap(async () => {
+      const { roomCode, sessionId } = socket.data;
+      if (!roomCode || !sessionId) return;
+      socket.leave(roomCode);
+      socket.data.roomCode = null;
+      const remaining = await io.in(roomCode).fetchSockets();
+      const stillConnected = remaining.some((s) => s.data.sessionId === sessionId);
+      if (!stillConnected) {
+        await roomManager.handleDisconnect({ roomCode, sessionId });
+      }
+    }));
+
     socket.on('team:select', wrap(async ({ teamCode }) => {
       await roomManager.selectTeam({
         roomCode: socket.data.roomCode,
@@ -156,12 +168,18 @@ export function registerSocketHandlers(io) {
       });
     }));
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', async () => {
       const { roomCode, sessionId } = socket.data;
       if (roomCode && sessionId) {
-        roomManager.handleDisconnect({ roomCode, sessionId }).catch((err) => {
+        try {
+          const remaining = await io.in(roomCode).fetchSockets();
+          const stillConnected = remaining.some((s) => s.data.sessionId === sessionId);
+          if (!stillConnected) {
+            await roomManager.handleDisconnect({ roomCode, sessionId });
+          }
+        } catch (err) {
           console.error('Disconnect handler error:', err);
-        });
+        }
       }
     });
   });

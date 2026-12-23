@@ -84,8 +84,33 @@ CREATE TABLE IF NOT EXISTS trades (
   request_player_ids INTEGER[] NOT NULL DEFAULT '{}',
   request_cash INTEGER NOT NULL DEFAULT 0,
   parent_trade_id INTEGER REFERENCES trades(id) ON DELETE SET NULL,
+  transaction_id TEXT UNIQUE,
+  settled_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   resolved_at TIMESTAMPTZ
+);
+
+ALTER TABLE trades ADD COLUMN IF NOT EXISTS transaction_id TEXT UNIQUE;
+ALTER TABLE trades ADD COLUMN IF NOT EXISTS settled_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS trade_transactions (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  trade_id INTEGER UNIQUE NOT NULL REFERENCES trades(id) ON DELETE CASCADE,
+  transaction_id TEXT UNIQUE NOT NULL,
+  proposer_team TEXT NOT NULL,
+  target_team TEXT NOT NULL,
+  offered_players_price INTEGER NOT NULL DEFAULT 0,
+  requested_players_price INTEGER NOT NULL DEFAULT 0,
+  offer_cash INTEGER NOT NULL DEFAULT 0,
+  request_cash INTEGER NOT NULL DEFAULT 0,
+  proposer_net_delta INTEGER NOT NULL,
+  target_net_delta INTEGER NOT NULL,
+  proposer_purse_before INTEGER NOT NULL,
+  proposer_purse_after INTEGER NOT NULL,
+  target_purse_before INTEGER NOT NULL,
+  target_purse_after INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS chat_messages (

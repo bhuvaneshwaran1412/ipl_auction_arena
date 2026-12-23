@@ -42,14 +42,17 @@ export default function HomePage({ onEnterRoom }) {
     }
     fetch(`${API_URL}/api/rooms/${activeRoomCode}`)
       .then((r) => {
-        if (r.ok) setActiveRoomExists(true);
-        else {
+        if (r.ok) {
+          setActiveRoomExists(true);
+        } else if (r.status === 404) {
           setActiveRoomExists(false);
           setActiveRoomCode('');
         }
       })
-      .catch(() => setActiveRoomExists(false));
-  }, [activeRoomCode]);
+      .catch(() => {
+        // Do not wipe activeRoomCode on transient cold-start network errors
+      });
+  }, [activeRoomCode, connected]);
 
   const ensureUsername = () => {
     const clean = nameInput.trim();
@@ -100,6 +103,17 @@ export default function HomePage({ onEnterRoom }) {
     } catch (err) {
       setError(err.message);
     }
+  };
+
+  const handleRejoinActive = () => {
+    setError('');
+    const name = nameInput.trim() || username;
+    if (!name) {
+      setError('Enter a username first.');
+      return;
+    }
+    if (name !== username) setUsername(name);
+    onEnterRoom(activeRoomCode);
   };
 
   const handleJoinPublic = (code) => {
@@ -233,7 +247,7 @@ export default function HomePage({ onEnterRoom }) {
             </span>
           </div>
           <button
-            onClick={() => handleJoinPublic(activeRoomCode)}
+            onClick={handleRejoinActive}
             className="touch-manipulation px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center gap-1.5 transition"
           >
             Rejoin <ArrowRight className="w-3.5 h-3.5" />

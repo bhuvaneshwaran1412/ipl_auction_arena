@@ -47,6 +47,10 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
       .catch((err) => {
         setErrorMsg(err.message);
       });
+
+    return () => {
+      socket.emit('room:leave');
+    };
   }, [socket, connected, roomCode, sessionId, username, needsName]);
 
   useEffect(() => {
