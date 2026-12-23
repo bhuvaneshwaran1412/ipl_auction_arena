@@ -62,6 +62,14 @@ export function validateBid({
   }
 
   const settings = room.settings || {};
+  const maxPlayerPrice = Number(settings.maxPlayerPrice || 0);
+  if (maxPlayerPrice > 0 && bidAmount > maxPlayerPrice) {
+    return {
+      valid: false,
+      reason: `Bid cannot exceed max player cap (₹${maxPlayerPrice / 100} Cr).`
+    };
+  }
+
   const minSquad = settings.minSquad ?? AUCTION_CONSTANTS.DEFAULT_MIN_SQUAD;
   const maxSquad = settings.maxSquad ?? AUCTION_CONSTANTS.DEFAULT_MAX_SQUAD;
 
@@ -209,6 +217,14 @@ export function validateTrade({
   }
 
   const settings = room.settings || {};
+  const maxPlayerPrice = Number(settings.maxPlayerPrice || 0);
+  if (maxPlayerPrice > 0 && bidAmount > maxPlayerPrice) {
+    return {
+      valid: false,
+      reason: `Bid cannot exceed max player cap (₹${maxPlayerPrice / 100} Cr).`
+    };
+  }
+
   const minSquad = settings.minSquad ?? AUCTION_CONSTANTS.DEFAULT_MIN_SQUAD;
   const maxSquad = settings.maxSquad ?? AUCTION_CONSTANTS.DEFAULT_MAX_SQUAD;
 

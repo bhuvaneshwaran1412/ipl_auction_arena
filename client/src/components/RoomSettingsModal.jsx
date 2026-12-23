@@ -5,6 +5,9 @@ export default function RoomSettingsModal({ settings, onSave, onClose }) {
   const [bidTimerSec, setBidTimerSec] = useState(settings?.bidTimerSec ?? 10);
   const [minSquad, setMinSquad] = useState(settings?.minSquad ?? 18);
   const [maxSquad, setMaxSquad] = useState(settings?.maxSquad ?? 25);
+  const [maxPlayerPriceCr, setMaxPlayerPriceCr] = useState(
+    settings?.maxPlayerPrice > 0 ? String(settings.maxPlayerPrice / 100) : ''
+  );
   const [lateJoin, setLateJoin] = useState(settings?.lateJoin ?? true);
   const [error, setError] = useState('');
 
@@ -16,6 +19,7 @@ export default function RoomSettingsModal({ settings, onSave, onClose }) {
         bidTimerSec: Number(bidTimerSec),
         minSquad: Number(minSquad),
         maxSquad: Number(maxSquad),
+        maxPlayerPrice: maxPlayerPriceCr ? Math.round(Number(maxPlayerPriceCr) * 100) : 0,
         lateJoin
       });
       onClose();
@@ -84,6 +88,22 @@ export default function RoomSettingsModal({ settings, onSave, onClose }) {
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#060B16] px-3 py-2 text-sm"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              Max Purse per Player (Cr, optional)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={120}
+              step="0.5"
+              placeholder="No limit (e.g. 25)"
+              value={maxPlayerPriceCr}
+              onChange={(e) => setMaxPlayerPriceCr(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#060B16] px-3 py-2 text-sm"
+            />
           </div>
 
           <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#060B16] cursor-pointer">

@@ -5,9 +5,8 @@ import { TEAM_MAP } from '../constants/teams.js';
 
 const HIKE_OPTIONS = [
   { label: '+1 Cr', lakhs: 100 },
-  { label: '+5 Cr', lakhs: 500 },
-  { label: '+10 Cr', lakhs: 1000 },
-  { label: '+15 Cr', lakhs: 1500 }
+  { label: '+2 Cr', lakhs: 200 },
+  { label: '+3 Cr', lakhs: 300 }
 ];
 
 export function BidDock({
@@ -66,6 +65,9 @@ export function BidDock({
     }
     if (myTeam && myTeam.remaining_purse < amount) {
       return 'Insufficient Purse';
+    }
+    if (settings?.maxPlayerPrice > 0 && amount > settings.maxPlayerPrice) {
+      return `Max Cap ${formatLakhs(settings.maxPlayerPrice)}`;
     }
     if (amount > maxAffordableBid) {
       const remainingSlots = Math.max(0, minSquad - (myTeam.squadCount + 1));

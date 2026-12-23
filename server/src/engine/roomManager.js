@@ -659,6 +659,8 @@ class RoomManager {
       const minSquad = Math.min(25, Math.max(1, Number(settings.minSquad ?? room.settings.minSquad ?? 18)));
       const maxSquad = Math.min(35, Math.max(minSquad, Number(settings.maxSquad ?? room.settings.maxSquad ?? 25)));
       const lateJoin = typeof settings.lateJoin === 'boolean' ? settings.lateJoin : Boolean(room.settings.lateJoin);
+      const rawCap = settings.maxPlayerPrice !== undefined ? Number(settings.maxPlayerPrice) : Number(room.settings.maxPlayerPrice || 0);
+      const maxPlayerPrice = Number.isFinite(rawCap) && rawCap > 0 ? Math.min(12000, Math.round(rawCap)) : 0;
 
       // Validate that new limits do not invalidate existing squads or purses
       const teamsRes = await query('SELECT * FROM room_teams WHERE room_id = $1', [room.id]);
@@ -679,9 +681,12 @@ class RoomManager {
         }
       }
 
-      const newSettings = { bidTimerSec, minSquad, maxSquad, lateJoin };
+      const newSettings = { bidTimerSec, minSquad, maxSquad, maxPlayerPrice, lateJoin };
       await query('UPDATE rooms SET settings = $1 WHERE id = $2', [JSON.stringify(newSettings), room.id]);
-      await this.addSystemMessage(room.id, `Room settings updated (Timer: ${bidTimerSec}s, Squad: ${minSquad}-${maxSquad}, Late Join: ${lateJoin ? 'On' : 'Off'}).`);
+      await this.addSystemMessage(
+        room.id,
+        `Room settings updated (Timer: ${bidTimerSec}s, Squad: ${minSquad}-${maxSquad}${maxPlayerPrice > 0 ? `, Max/Player: ₹${maxPlayerPrice / 100} Cr` : ''}, Late Join: ${lateJoin ? 'On' : 'Off'}).`
+      );
       await this.broadcastState(code);
     });
   }
