@@ -64,16 +64,21 @@ test('validateBid supports jump hikes and enforces overseas/reserve limits', () 
   assert.equal(hikeRes.valid, true);
 });
 
-test('validateTrade allows all-cash player buys and blocks empty cash-only gifts', () => {
-  const room = { status: 'live', settings: { minSquad: 18, maxSquad: 25 } };
+test('validateTrade allows post-auction results trading, enforces player exchange on both sides, and checks limits', () => {
+  const liveRoom = { status: 'live', settings: { minSquad: 18, maxSquad: 25 } };
+  const resultsRoom = {
+    status: 'results',
+    cleanup_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+    settings: { minSquad: 0, maxSquad: 25 }
+  };
 
   // Pure no-player cash gift blocked
   const noPlayers = validateTrade({
-    room,
+    room: liveRoom,
     proposerTeam: { team_code: 'CSK', remaining_purse: 5000 },
     targetTeam: { team_code: 'MI', remaining_purse: 5000 },
-    proposerSquad: [{ player_id: 1, is_overseas: false }],
-    targetSquad: [{ player_id: 2, is_overseas: false }],
+    proposerSquad: [{ player_id: 1, is_overseas: false, sold_price: 500 }],
+    targetSquad: [{ player_id: 2, is_overseas: false, sold_price: 500 }],
     offerPlayerIds: [],
     offerCash: 100,
     requestPlayerIds: [],
@@ -81,31 +86,33 @@ test('validateTrade allows all-cash player buys and blocks empty cash-only gifts
   });
   assert.equal(noPlayers.valid, false);
 
-  // All-cash player purchase allowed (CSK pays 5Cr for MI's player 2)
-  const allCashBuy = validateTrade({
-    room,
+  // Cash-only one-sided buy blocked (cash must accompany a player exchange)
+  const oneSidedBuy = validateTrade({
+    room: liveRoom,
     proposerTeam: { team_code: 'CSK', remaining_purse: 5000 },
     targetTeam: { team_code: 'MI', remaining_purse: 5000 },
-    proposerSquad: [{ player_id: 1, is_overseas: false }],
-    targetSquad: [{ player_id: 2, is_overseas: false }],
+    proposerSquad: [{ player_id: 1, is_overseas: false, sold_price: 500 }],
+    targetSquad: [{ player_id: 2, is_overseas: false, sold_price: 500 }],
     offerPlayerIds: [],
     offerCash: 500,
     requestPlayerIds: [2],
     requestCash: 0
   });
-  assert.equal(allCashBuy.valid, true);
+  assert.equal(oneSidedBuy.valid, false);
 
-  // Player + Cash swap allowed (Rohit 5Cr + 3Cr cash for Kohli 8Cr)
-  const swapWithCash = validateTrade({
-    room,
-    proposerTeam: { team_code: 'CSK', remaining_purse: 5000 },
-    targetTeam: { team_code: 'SRH', remaining_purse: 5000 },
-    proposerSquad: [{ player_id: 1, is_overseas: false }],
-    targetSquad: [{ player_id: 2, is_overseas: false }],
+  // Player + Cash swap allowed during results window (Gill 33Cr + 2Cr cash for Kohli 2.3Cr)
+  const postAuctionSwap = validateTrade({
+    room: resultsRoom,
+    proposerTeam: { team_code: 'CSK', remaining_purse: 8500 },
+    targetTeam: { team_code: 'SRH', remaining_purse: 11770 },
+    proposerSquad: [{ player_id: 1, is_overseas: false, sold_price: 3300 }],
+    targetSquad: [{ player_id: 2, is_overseas: false, sold_price: 230 }],
     offerPlayerIds: [1],
-    offerCash: 300,
+    offerCash: 200,
     requestPlayerIds: [2],
     requestCash: 0
   });
-  assert.equal(swapWithCash.valid, true);
+  assert.equal(postAuctionSwap.valid, true);
+  assert.equal(postAuctionSwap.settlement.proposerNetDelta, 2870);
+  assert.equal(postAuctionSwap.settlement.targetNetDelta, -2870);
 });

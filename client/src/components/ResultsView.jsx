@@ -80,7 +80,7 @@ export default function ResultsView({ teams = [], cleanupAt }) {
             Auction Complete — Final Squads
           </h2>
           <p className="text-xs text-slate-500">
-            All 10 franchises shown equally. Download any squad as Image, PDF, or Text.
+            All 10 franchises shown equally. Post-auction trading stays open during the 10-minute window and updates squads live.
           </p>
         </div>
         <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-[#060B16] border border-slate-200 dark:border-slate-800 text-cyan-400">

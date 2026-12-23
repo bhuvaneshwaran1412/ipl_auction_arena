@@ -21,6 +21,8 @@ function AppShell() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const [roomBack, setRoomBack] = useState(null);
+
   const enterRoom = (code) => {
     const clean = code.toUpperCase();
     window.history.pushState({}, '', `/?room=${clean}`);
@@ -29,15 +31,20 @@ function AppShell() {
 
   const leaveToHome = () => {
     window.history.pushState({}, '', '/');
+    setRoomBack(null);
     setCurrentRoom(null);
   };
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-[#060B16] text-slate-900 dark:text-slate-100 arena-backdrop transition-colors">
-      <Navbar onHome={currentRoom ? leaveToHome : null} roomCode={currentRoom} />
+      <Navbar
+        onHome={currentRoom ? (roomBack?.fn || leaveToHome) : null}
+        backTitle={roomBack?.label || 'Back to Home'}
+        roomCode={currentRoom}
+      />
       <main>
         {currentRoom ? (
-          <RoomPage roomCode={currentRoom} onLeaveRoom={leaveToHome} />
+          <RoomPage roomCode={currentRoom} onLeaveRoom={leaveToHome} onRegisterBack={setRoomBack} />
         ) : (
           <HomePage onEnterRoom={enterRoom} />
         )}

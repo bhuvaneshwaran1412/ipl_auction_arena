@@ -26,6 +26,7 @@ export function BidDock({
   onBid,
   onOpenPlayersModal,
   onOpenPurseModal,
+  onOpenClaimTeam,
   onOpenSquads,
   lateJoinEnabled = true,
   occupiedCount = 0
@@ -137,7 +138,7 @@ export function BidDock({
         {isSpectator ? (
           <button
             type="button"
-            onClick={() => lateJoinEnabled && occupiedCount < 10 && onOpenSquads?.()}
+            onClick={() => lateJoinEnabled && occupiedCount < 10 && (onOpenClaimTeam || onOpenSquads)?.()}
             disabled={!lateJoinEnabled || occupiedCount >= 10}
             className="touch-manipulation flex-1 py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E36] disabled:opacity-50 text-slate-700 dark:text-slate-200 font-display font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-1.5"
           >

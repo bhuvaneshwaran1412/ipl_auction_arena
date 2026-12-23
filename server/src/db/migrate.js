@@ -100,10 +100,13 @@ CREATE TABLE IF NOT EXISTS trade_transactions (
   transaction_id TEXT UNIQUE NOT NULL,
   proposer_team TEXT NOT NULL,
   target_team TEXT NOT NULL,
+  offer_players JSONB NOT NULL DEFAULT '[]'::jsonb,
+  request_players JSONB NOT NULL DEFAULT '[]'::jsonb,
   offered_players_price INTEGER NOT NULL DEFAULT 0,
   requested_players_price INTEGER NOT NULL DEFAULT 0,
   offer_cash INTEGER NOT NULL DEFAULT 0,
   request_cash INTEGER NOT NULL DEFAULT 0,
+  cash_direction TEXT NOT NULL DEFAULT 'none',
   proposer_net_delta INTEGER NOT NULL,
   target_net_delta INTEGER NOT NULL,
   proposer_purse_before INTEGER NOT NULL,
@@ -112,6 +115,10 @@ CREATE TABLE IF NOT EXISTS trade_transactions (
   target_purse_after INTEGER NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE trade_transactions ADD COLUMN IF NOT EXISTS offer_players JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE trade_transactions ADD COLUMN IF NOT EXISTS request_players JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE trade_transactions ADD COLUMN IF NOT EXISTS cash_direction TEXT NOT NULL DEFAULT 'none';
 
 CREATE TABLE IF NOT EXISTS chat_messages (
   id SERIAL PRIMARY KEY,

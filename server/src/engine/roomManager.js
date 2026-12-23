@@ -121,7 +121,20 @@ class RoomManager {
         WHERE rp.room_id = $1
         ORDER BY p.set_order ASC, p.player_order ASC
       `, [room.id]),
-      query('SELECT * FROM trades WHERE room_id = $1 ORDER BY created_at DESC LIMIT 100', [room.id]),
+      query(
+        `SELECT t.*,
+                tt.offer_players, tt.request_players,
+                tt.offered_players_price, tt.requested_players_price, tt.cash_direction,
+                tt.proposer_net_delta, tt.target_net_delta,
+                tt.proposer_purse_before, tt.proposer_purse_after,
+                tt.target_purse_before, tt.target_purse_after
+         FROM trades t
+         LEFT JOIN trade_transactions tt ON tt.trade_id = t.id
+         WHERE t.room_id = $1
+         ORDER BY t.created_at DESC
+         LIMIT 100`,
+        [room.id]
+      ),
       query('SELECT * FROM (SELECT * FROM chat_messages WHERE room_id = $1 ORDER BY created_at DESC LIMIT 60) sub ORDER BY created_at ASC', [room.id])
     ]);
 
@@ -1086,7 +1099,10 @@ class RoomManager {
     const code = roomCode.toUpperCase();
     return this.withRoomLock(code, async () => {
       const room = await this.getRoomByCode(code);
-      if (!room || room.status === 'results') throw new Error('Trading is not active.');
+      if (!room) throw new Error('Room not found.');
+      if (room.cleanup_at && new Date(room.cleanup_at).getTime() <= Date.now()) {
+        throw new Error('This room has expired.');
+      }
 
       const pRes = await query('SELECT * FROM participants WHERE room_id = $1 AND session_id = $2', [room.id, sessionId]);
       const participant = pRes.rows[0];
@@ -1128,35 +1144,60 @@ class RoomManager {
         query("SELECT rp.*, p.is_overseas FROM room_players rp JOIN players p ON p.id = rp.player_id WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'", [room.id, targetTeam])
       ]);
 
+      const cleanOfferIds = offerPlayerIds.map(Number);
+      const cleanRequestIds = requestPlayerIds.map(Number);
+      const cleanOfferCash = Number(offerCash || 0);
+      const cleanRequestCash = Number(requestCash || 0);
+
       const check = validateTrade({
         room,
         proposerTeam: proposerTeamRes.rows[0],
         targetTeam: targetTeamRes.rows[0],
         proposerSquad: proposerSquadRes.rows,
         targetSquad: targetSquadRes.rows,
-        offerPlayerIds: offerPlayerIds.map(Number),
-        offerCash: Number(offerCash || 0),
-        requestPlayerIds: requestPlayerIds.map(Number),
-        requestCash: Number(requestCash || 0)
+        offerPlayerIds: cleanOfferIds,
+        offerCash: cleanOfferCash,
+        requestPlayerIds: cleanRequestIds,
+        requestCash: cleanRequestCash
       });
 
       if (!check.valid) throw new Error(check.reason);
 
+      const allInvolvedIds = [...cleanOfferIds, ...cleanRequestIds];
+      const conflictRes = await query(
+        `SELECT id FROM trades
+         WHERE room_id = $1 AND status = 'pending'
+           AND ($2::int IS NULL OR id != $2)
+           AND (offer_player_ids && $3::int[] OR request_player_ids && $3::int[])
+         LIMIT 1`,
+        [room.id, parentTradeId || null, allInvolvedIds]
+      );
+      if (conflictRes.rows.length > 0) {
+        throw new Error('One or more selected players are already part of another pending trade.');
+      }
+
       await withTransaction(async (client) => {
         if (parentTradeId) {
-          await client.query(
-            "UPDATE trades SET status = 'countered', resolved_at = NOW() WHERE id = $1 AND room_id = $2",
-            [parentTradeId, room.id]
+          const parentRes = await client.query(
+            `UPDATE trades SET status = 'countered', resolved_at = NOW()
+             WHERE id = $1 AND room_id = $2 AND status = 'pending' AND target_team = $3
+             RETURNING id`,
+            [parentTradeId, room.id, proposerCode]
           );
+          if (parentRes.rowCount !== 1) {
+            throw new Error('Original trade offer is no longer available for counteroffer.');
+          }
         }
         await client.query(
           `INSERT INTO trades (room_id, proposer_team, target_team, status, offer_player_ids, offer_cash, request_player_ids, request_cash, parent_trade_id)
            VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8)`,
-          [room.id, proposerCode, targetTeam, offerPlayerIds.map(Number), Number(offerCash || 0), requestPlayerIds.map(Number), Number(requestCash || 0), parentTradeId]
+          [room.id, proposerCode, targetTeam, cleanOfferIds, cleanOfferCash, cleanRequestIds, cleanRequestCash, parentTradeId]
         );
         await this.addSystemMessage(
           room.id,
-          `${TEAM_MAP[proposerCode].city} proposed a trade to ${TEAM_MAP[targetTeam].city}.`,
+          parentTradeId
+            ? `${TEAM_MAP[proposerCode].city} sent a counteroffer to ${TEAM_MAP[targetTeam].city}.`
+            : `${TEAM_MAP[proposerCode].city} proposed a trade to ${TEAM_MAP[targetTeam].city}.`,
           client
         );
       });
@@ -1170,6 +1211,9 @@ class RoomManager {
     return this.withRoomLock(code, async () => {
       const room = await this.getRoomByCode(code);
       if (!room) throw new Error('Room not found.');
+      if (room.cleanup_at && new Date(room.cleanup_at).getTime() <= Date.now()) {
+        throw new Error('This room has expired.');
+      }
 
       const pRes = await query('SELECT * FROM participants WHERE room_id = $1 AND session_id = $2', [room.id, sessionId]);
       const participant = pRes.rows[0];
@@ -1319,18 +1363,47 @@ class RoomManager {
             [targetNetDelta, room.id, lockedTrade.target_team]
           );
 
-          // 8. Record immutable transaction audit log
+          // 8. Record immutable transaction audit log with full player & price snapshots
+          const offerPlayersSnapshot = proposerSquadRes.rows
+            .filter((p) => lockedTrade.offer_player_ids.includes(p.player_id))
+            .map((p) => ({
+              player_id: p.player_id,
+              name: p.name,
+              original_price: p.sold_price,
+              from_team: lockedTrade.proposer_team,
+              to_team: lockedTrade.target_team
+            }));
+          const requestPlayersSnapshot = targetSquadRes.rows
+            .filter((p) => lockedTrade.request_player_ids.includes(p.player_id))
+            .map((p) => ({
+              player_id: p.player_id,
+              name: p.name,
+              original_price: p.sold_price,
+              from_team: lockedTrade.target_team,
+              to_team: lockedTrade.proposer_team
+            }));
+          const cashDirection =
+            lockedTrade.offer_cash > 0 && lockedTrade.request_cash === 0
+              ? 'proposer_to_target'
+              : lockedTrade.request_cash > 0 && lockedTrade.offer_cash === 0
+              ? 'target_to_proposer'
+              : lockedTrade.offer_cash > 0 || lockedTrade.request_cash > 0
+              ? 'both'
+              : 'none';
+
           await client.query(
             `INSERT INTO trade_transactions (
               room_id, trade_id, transaction_id, proposer_team, target_team,
-              offered_players_price, requested_players_price, offer_cash, request_cash,
+              offer_players, request_players,
+              offered_players_price, requested_players_price, offer_cash, request_cash, cash_direction,
               proposer_net_delta, target_net_delta,
               proposer_purse_before, proposer_purse_after,
               target_purse_before, target_purse_after
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
             [
               room.id, lockedTrade.id, transactionId, lockedTrade.proposer_team, lockedTrade.target_team,
-              offeredPlayersPrice, requestedPlayersPrice, lockedTrade.offer_cash, lockedTrade.request_cash,
+              JSON.stringify(offerPlayersSnapshot), JSON.stringify(requestPlayersSnapshot),
+              offeredPlayersPrice, requestedPlayersPrice, lockedTrade.offer_cash, lockedTrade.request_cash, cashDirection,
               proposerNetDelta, targetNetDelta,
               proposerPurseBefore, proposerPurseAfter,
               targetPurseBefore, targetPurseAfter
@@ -1346,9 +1419,20 @@ class RoomManager {
             [room.id, lockedTrade.id, allSwappedIds]
           );
 
+          const pCity = TEAM_MAP[lockedTrade.proposer_team].city;
+          const tCity = TEAM_MAP[lockedTrade.target_team].city;
+          const offerSummaryText = [
+            ...offerPlayersSnapshot.map((p) => p.name),
+            ...(lockedTrade.offer_cash > 0 ? [formatLakhs(lockedTrade.offer_cash)] : [])
+          ].join(' + ');
+          const requestSummaryText = [
+            ...requestPlayersSnapshot.map((p) => p.name),
+            ...(lockedTrade.request_cash > 0 ? [formatLakhs(lockedTrade.request_cash)] : [])
+          ].join(' + ');
+
           await this.addSystemMessage(
             room.id,
-            `Trade completed: ${TEAM_MAP[lockedTrade.proposer_team].city} (${proposerNetDelta >= 0 ? '+' : '-'}${formatLakhs(Math.abs(proposerNetDelta))}) ⇄ ${TEAM_MAP[lockedTrade.target_team].city} (${targetNetDelta >= 0 ? '+' : '-'}${formatLakhs(Math.abs(targetNetDelta))}).`,
+            `${pCity} traded ${offerSummaryText} for ${requestSummaryText} with ${tCity}.`,
             client
           );
         });

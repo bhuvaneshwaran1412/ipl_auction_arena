@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Copy, Check, Settings, Play, Pause, Square, Gavel,
-  Users, ArrowLeftRight, MessageSquare, ShieldAlert, XCircle, Layers, Share2, RotateCcw
+  Users, ArrowLeftRight, MessageSquare, ShieldAlert, XCircle, Layers, Share2, RotateCcw, ArrowLeft, X
 } from 'lucide-react';
 import { useSocket } from '../context/SocketContext.jsx';
 import { useSound } from '../context/SoundContext.jsx';
@@ -17,7 +17,7 @@ import ResultsView from '../components/ResultsView.jsx';
 import PlayersModal from '../components/PlayersModal.jsx';
 import PurseOverviewModal from '../components/PurseOverviewModal.jsx';
 
-export default function RoomPage({ roomCode, onLeaveRoom }) {
+export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const { socket, connected, sessionId, username, setUsername, setActiveRoomCode, emitAsync } = useSocket();
   const { play } = useSound();
 
@@ -26,9 +26,11 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
   const [needsName, setNeedsName] = useState(!username);
   const [activeTab, setActiveTab] = useState('auction'); // auction | squads | trades | sets | chat | participants
   const [mobileSubTab, setMobileSubTab] = useState('chat'); // chat | squads | trades | participants
+  const [resultsTab, setResultsTab] = useState('results'); // 'results' | 'trades' | 'squads' | 'chat'
   const [showSettings, setShowSettings] = useState(false);
   const [showPlayersModal, setShowPlayersModal] = useState(false);
   const [showPurseModal, setShowPurseModal] = useState(false);
+  const [showClaimTeam, setShowClaimTeam] = useState(false);
   const [recentBids, setRecentBids] = useState([]);
   const [copied, setCopied] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -151,6 +153,47 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
     return () => clearInterval(id);
   }, [state?.room?.phase_ends_at, state?.room?.status, play]);
 
+  useEffect(() => {
+    if (!onRegisterBack) return;
+    const status = state?.room?.status;
+    const inResultsSubTab = status === 'results' && resultsTab !== 'results';
+    const inLiveSubTab =
+      (status === 'live' || status === 'paused') &&
+      (activeTab !== 'auction' || mobileSubTab !== 'chat');
+    const inLobbySubTab =
+      (status === 'waiting' || status === 'countdown') && activeTab !== 'auction';
+
+    if (showClaimTeam || showPlayersModal || showPurseModal || inResultsSubTab || inLiveSubTab || inLobbySubTab) {
+      onRegisterBack({
+        label: 'Back to Auction',
+        fn: () => {
+          setShowClaimTeam(false);
+          setShowPlayersModal(false);
+          setShowPurseModal(false);
+          setActiveTab('auction');
+          setMobileSubTab('chat');
+          setResultsTab('results');
+        }
+      });
+    } else {
+      onRegisterBack({
+        label: 'Back to Home',
+        fn: onLeaveRoom
+      });
+    }
+    return () => onRegisterBack(null);
+  }, [
+    onRegisterBack,
+    onLeaveRoom,
+    state?.room?.status,
+    showClaimTeam,
+    showPlayersModal,
+    showPurseModal,
+    activeTab,
+    mobileSubTab,
+    resultsTab
+  ]);
+
   const inviteUrl = `${window.location.origin}/?room=${roomCode}`;
 
   const copyInvite = () => {
@@ -249,8 +292,85 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
 
   if (room.status === 'results') {
     return (
-      <div className="max-w-6xl mx-auto px-3 sm:px-5 py-6">
-        <ResultsView teams={teams} cleanupAt={room.cleanup_at} />
+      <div className="max-w-6xl mx-auto px-3 sm:px-5 py-4 space-y-4 animate-enter">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800/80">
+          <div className="flex items-center gap-2">
+            <span className="font-mono font-semibold text-xs text-cyan-400">#{room.code}</span>
+            <span className="text-xs text-slate-400">Post-Auction Results & Trading</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'results', label: 'Final Squads' },
+              { id: 'trades', label: 'Trade Board', badge: pendingTradesForMe },
+              { id: 'squads', label: 'Squads & Trade List' },
+              { id: 'chat', label: 'Room Chat', mobileOnly: true }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setResultsTab(tab.id)}
+                className={`${tab.mobileOnly ? 'lg:hidden' : ''} touch-manipulation px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                  resultsTab === tab.id
+                    ? 'bg-cyan-400 text-slate-950'
+                    : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] text-slate-400 hover:text-white'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.badge > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px]">
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {errorMsg && (
+          <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-400 text-xs font-medium flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="lg:col-span-8">
+            {resultsTab === 'results' && <ResultsView teams={teams} cleanupAt={room.cleanup_at} />}
+            {resultsTab === 'trades' && (
+              <TradeBoard
+                teams={teams}
+                trades={trades}
+                roomPlayers={roomPlayers}
+                settings={room.settings}
+                myTeamCode={myTeamCode}
+                isSpectator={isSpectator}
+                onProposeTrade={(payload) => emitAsync('trade:propose', payload)}
+                onRespondTrade={(tradeId, action) => handleAction('trade:respond', { tradeId, action })}
+              />
+            )}
+            {resultsTab === 'squads' && (
+              <SquadView
+                teams={teams}
+                myTeamCode={myTeamCode}
+                trades={trades}
+                settings={room.settings}
+                isSpectator={isSpectator}
+                onToggleTradeAvailability={(playerId) => handleAction('trade:toggleAvailability', { playerId })}
+              />
+            )}
+            {resultsTab === 'chat' && (
+              <ChatFeed
+                messages={chatMessages}
+                onSend={(message) => handleAction('chat:send', { message })}
+              />
+            )}
+          </div>
+          <div className="hidden lg:block lg:col-span-4 sticky top-16">
+            <ChatFeed
+              messages={chatMessages}
+              onSend={(message) => handleAction('chat:send', { message })}
+            />
+          </div>
+        </div>
       </div>
     );
   }
@@ -278,6 +398,7 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
     onBid: (bidAmount) => handleAction('auction:bid', { bidAmount: bidAmount ?? nextBid }),
     onOpenPlayersModal: () => setShowPlayersModal(true),
     onOpenPurseModal: () => setShowPurseModal(true),
+    onOpenClaimTeam: () => setShowClaimTeam(true),
     onOpenSquads: () => {
       setActiveTab('squads');
       setMobileSubTab('squads');
@@ -599,6 +720,7 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
                             teams={teams}
                             trades={trades}
                             roomPlayers={roomPlayers}
+                            settings={room.settings}
                             myTeamCode={myTeamCode}
                             isSpectator={isSpectator}
                             onProposeTrade={(payload) => emitAsync('trade:propose', payload)}
@@ -647,6 +769,7 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
               teams={teams}
               trades={trades}
               roomPlayers={roomPlayers}
+              settings={room.settings}
               myTeamCode={myTeamCode}
               isSpectator={isSpectator}
               onProposeTrade={(payload) => emitAsync('trade:propose', payload)}
@@ -729,6 +852,91 @@ export default function RoomPage({ roomCode, onLeaveRoom }) {
           highestBidderTeamCode={room.highest_bidder_team_code}
           onClose={() => setShowPurseModal(false)}
         />
+      )}
+
+      {showClaimTeam && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] p-4 sm:p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowClaimTeam(false)}
+                  className="touch-manipulation p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-white transition"
+                  title="Back to Auction"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <div>
+                  <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">
+                    Claim a Franchise ({occupiedCount}/10)
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Select any available team to inherit its purse & squad and start bidding.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowClaimTeam(false)}
+                className="touch-manipulation p-1.5 rounded-lg text-slate-400 hover:text-white"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              {teams.map((t) => {
+                const isMine = t.team_code === myTeamCode;
+                const isOccupied = Boolean(t.owner_session_id);
+                return (
+                  <button
+                    key={t.team_code}
+                    type="button"
+                    onClick={async () => {
+                      if (isOccupied && !isMine) return;
+                      try {
+                        await emitAsync('team:select', { teamCode: t.team_code });
+                        setShowClaimTeam(false);
+                        setActiveTab('auction');
+                        setMobileSubTab('chat');
+                      } catch (err) {
+                        setErrorMsg(err.message);
+                      }
+                    }}
+                    disabled={isOccupied && !isMine}
+                    className={`touch-manipulation p-3 rounded-xl border text-left transition flex flex-col justify-between min-h-[96px] ${
+                      isMine
+                        ? 'border-transparent ring-2 ring-cyan-400 shadow-sm'
+                        : isOccupied
+                        ? 'opacity-55 border-slate-200 dark:border-slate-800/70 bg-slate-100 dark:bg-[#080F1D] cursor-not-allowed'
+                        : 'border-slate-200 dark:border-slate-800/90 hover:border-cyan-400/70 bg-slate-50 dark:bg-[#080F1D]'
+                    }`}
+                    style={isMine ? { backgroundColor: t.color, color: t.textColor } : undefined}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: t.color }}
+                      />
+                      <span className="text-[10px] font-mono opacity-70">{t.team_code}</span>
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="font-display font-bold text-base leading-tight">{t.city}</div>
+                      <div className="text-[11px] truncate opacity-85">
+                        {isMine ? 'Your Team' : isOccupied ? t.ownerUsername : 'Available · Tap'}
+                      </div>
+                      <div className="text-[10px] font-mono text-emerald-400">
+                        {formatLakhs(t.remaining_purse)} · {t.squadCount}p
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

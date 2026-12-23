@@ -123,9 +123,9 @@ export function calculateTradeSettlement({
 
 /**
  * Authoritative server-side trade validation.
- * Supports:
- * 1. Player-for-player with automatic player-price settlement (+ optional agreed cash)
- * 2. All-cash player purchase/sale (0 players on one side for >=1 player on the other)
+ * Supports player exchanges between two teams (single or multiple players per side)
+ * with optional additional cash in either direction, during or after the auction.
+ * Cash-only transfers without players on both sides are prohibited.
  */
 export function validateTrade({
   room,
@@ -138,8 +138,14 @@ export function validateTrade({
   requestPlayerIds,
   requestCash
 }) {
-  if (room.status === 'results') {
-    return { valid: false, reason: 'Trading is closed once the auction has ended.' };
+  if (!room) {
+    return { valid: false, reason: 'Room not found.' };
+  }
+  if (room.cleanup_at && new Date(room.cleanup_at).getTime() <= Date.now()) {
+    return { valid: false, reason: 'This room has expired.' };
+  }
+  if (!proposerTeam || !targetTeam) {
+    return { valid: false, reason: 'Both trading teams must exist in this room.' };
   }
   if (proposerTeam.team_code === targetTeam.team_code) {
     return { valid: false, reason: 'Cannot trade with your own team.' };
@@ -147,8 +153,25 @@ export function validateTrade({
   if (offerCash < 0 || requestCash < 0 || !Number.isInteger(offerCash) || !Number.isInteger(requestCash)) {
     return { valid: false, reason: 'Cash amounts must be non-negative whole numbers (in Lakhs).' };
   }
-  if (offerPlayerIds.length === 0 && requestPlayerIds.length === 0) {
-    return { valid: false, reason: 'At least one player must be part of the trade.' };
+  if (offerCash > 0 && requestCash > 0) {
+    return { valid: false, reason: 'Additional cash can only be paid in one direction per trade.' };
+  }
+  if (offerPlayerIds.length === 0 || requestPlayerIds.length === 0) {
+    return {
+      valid: false,
+      reason: 'Both teams must include at least one player in the trade (cash-only transfers are not allowed).'
+    };
+  }
+
+  const offerSet = new Set(offerPlayerIds);
+  const requestSet = new Set(requestPlayerIds);
+  if (offerSet.size !== offerPlayerIds.length || requestSet.size !== requestPlayerIds.length) {
+    return { valid: false, reason: 'Duplicate players cannot appear in the same trade.' };
+  }
+  for (const pid of offerSet) {
+    if (requestSet.has(pid)) {
+      return { valid: false, reason: 'The same player cannot appear on both sides of a trade.' };
+    }
   }
 
   const proposerIds = new Set(proposerSquad.map((p) => p.player_id));
