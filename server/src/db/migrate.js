@@ -1,0 +1,122 @@
+import { pool } from './pool.js';
+
+export const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS players (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  set_name TEXT NOT NULL,
+  set_order INTEGER NOT NULL,
+  player_order INTEGER NOT NULL,
+  is_accelerated BOOLEAN NOT NULL DEFAULT FALSE,
+  base_price INTEGER NOT NULL CHECK (base_price >= 30),
+  nationality TEXT NOT NULL DEFAULT 'India',
+  country_code TEXT NOT NULL DEFAULT 'IN',
+  is_overseas BOOLEAN NOT NULL DEFAULT FALSE,
+  role TEXT NOT NULL DEFAULT 'All-Rounder',
+  batting_hand TEXT NOT NULL DEFAULT 'Right-Handed',
+  bowling_style TEXT NOT NULL DEFAULT 'N/A',
+  image_url TEXT,
+  UNIQUE (name, set_name)
+);
+
+CREATE TABLE IF NOT EXISTS rooms (
+  id SERIAL PRIMARY KEY,
+  code TEXT UNIQUE NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('public', 'private')),
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'countdown', 'live', 'paused', 'results')),
+  host_session_id TEXT NOT NULL,
+  co_host_session_id TEXT,
+  temp_host_session_id TEXT,
+  settings JSONB NOT NULL DEFAULT '{"bidTimerSec":10,"minSquad":18,"maxSquad":25,"lateJoin":true}'::jsonb,
+  current_set TEXT,
+  current_player_id INTEGER REFERENCES players(id) ON DELETE SET NULL,
+  current_bid INTEGER NOT NULL DEFAULT 0,
+  highest_bidder_team_code TEXT,
+  auction_phase TEXT NOT NULL DEFAULT 'normal' CHECK (auction_phase IN ('normal', 'accelerated', 'unsold', 'min_squad_completion')),
+  phase_ends_at TIMESTAMPTZ,
+  cleanup_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS participants (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  session_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  team_code TEXT,
+  role TEXT NOT NULL DEFAULT 'spectator' CHECK (role IN ('host', 'co_host', 'owner', 'spectator')),
+  is_online BOOLEAN NOT NULL DEFAULT TRUE,
+  disconnected_at TIMESTAMPTZ,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (room_id, session_id)
+);
+
+CREATE TABLE IF NOT EXISTS room_teams (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  team_code TEXT NOT NULL,
+  owner_session_id TEXT,
+  remaining_purse INTEGER NOT NULL DEFAULT 12000,
+  spent_purse INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (room_id, team_code)
+);
+
+CREATE TABLE IF NOT EXISTS room_players (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'upcoming' CHECK (status IN ('upcoming', 'active', 'sold', 'unsold')),
+  team_code TEXT,
+  sold_price INTEGER,
+  available_for_trade BOOLEAN NOT NULL DEFAULT FALSE,
+  sold_at TIMESTAMPTZ,
+  UNIQUE (room_id, player_id)
+);
+
+CREATE TABLE IF NOT EXISTS trades (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  proposer_team TEXT NOT NULL,
+  target_team TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'countered', 'accepted', 'rejected', 'cancelled')),
+  offer_player_ids INTEGER[] NOT NULL DEFAULT '{}',
+  offer_cash INTEGER NOT NULL DEFAULT 0,
+  request_player_ids INTEGER[] NOT NULL DEFAULT '{}',
+  request_cash INTEGER NOT NULL DEFAULT 0,
+  parent_trade_id INTEGER REFERENCES trades(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  resolved_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  sender_session_id TEXT,
+  sender_name TEXT NOT NULL,
+  team_code TEXT,
+  is_system BOOLEAN NOT NULL DEFAULT FALSE,
+  message TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms(code);
+CREATE INDEX IF NOT EXISTS idx_rooms_type_status ON rooms(type, status);
+CREATE INDEX IF NOT EXISTS idx_participants_room_session ON participants(room_id, session_id);
+CREATE INDEX IF NOT EXISTS idx_room_players_room_status ON room_players(room_id, status);
+CREATE INDEX IF NOT EXISTS idx_trades_room ON trades(room_id);
+CREATE INDEX IF NOT EXISTS idx_chat_room ON chat_messages(room_id, created_at);
+`;
+
+export async function runMigrations() {
+  await pool.query(SCHEMA_SQL);
+  console.log('Database schema verified/migrated successfully.');
+}
+
+if (process.argv[1] && process.argv[1].endsWith('migrate.js')) {
+  runMigrations()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error('Migration failed:', err);
+      process.exit(1);
+    });
+}

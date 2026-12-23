@@ -1,0 +1,3011 @@
+{
+  "sets": [
+    {
+      "name": "M1",
+      "order": 1,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Virat Kohli",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Virat_Kohli_during_the_India_vs_Aus_4th_Test_match_at_Narendra_Modi_Stadium_on_09_March_2023.jpg/330px-Virat_Kohli_during_the_India_vs_Aus_4th_Test_match_at_Narendra_Modi_Stadium_on_09_March_2023.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Rohit Sharma",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Prime_Minister_Of_Bharat_Shri_Narendra_Damodardas_Modi_with_Shri_Rohit_Gurunath_Sharma_%28Cropped%29.jpg/330px-Prime_Minister_Of_Bharat_Shri_Narendra_Damodardas_Modi_with_Shri_Rohit_Gurunath_Sharma_%28Cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Jasprit Bumrah",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Jasprit_Bumrah_in_PMO_New_Delhi.jpg/330px-Jasprit_Bumrah_in_PMO_New_Delhi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Shubman Gill",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/3/34/Shubman_Gill_2023_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+        },
+        {
+          "order": 5,
+          "name": "Sanju Samson",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Sanju_Samson_in_PMO_New_Delhi.jpg/330px-Sanju_Samson_in_PMO_New_Delhi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 6,
+          "name": "Heinrich Klaasen",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Rashid Khan",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Rashid_Khan.jpg/330px-Rashid_Khan.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "Hardik Pandya",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Hardik_Pandya_in_PMO_New_Delhi.jpg/330px-Hardik_Pandya_in_PMO_New_Delhi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 9,
+          "name": "Suryakumar Yadav",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Suryakumar_Yadav_in_PMO_New_Delhi.jpg/330px-Suryakumar_Yadav_in_PMO_New_Delhi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 10,
+          "name": "Abhishek Sharma",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "M2",
+      "order": 2,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Yashasvi Jaiswal",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Yashasvi_Jaiswal_in_PMO_New_Delhi.jpg/330px-Yashasvi_Jaiswal_in_PMO_New_Delhi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Shreyas Iyer",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Shreyas_Iyer_snapped_at_the_airport_%28Cropped%29.jpg/330px-Shreyas_Iyer_snapped_at_the_airport_%28Cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Rishabh Pant",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Rishabh_Pant.jpg/330px-Rishabh_Pant.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Nicholas Pooran",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "West Indies",
+          "basePrice": 200,
+          "imageUrl": "https://r2.thesportsdb.com/images/media/player/cutout/ven9i61588502714.png"
+        },
+        {
+          "order": 5,
+          "name": "Jos Buttler",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Jos_Buttler_in_2023.jpg/330px-Jos_Buttler_in_2023.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 6,
+          "name": "Sunil Narine",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "West Indies",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Sunil_Narine.jpg/330px-Sunil_Narine.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 7,
+          "name": "Pat Cummins",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/RSA_vs_AUS_Day_1-47_%28cropped%29.jpg/330px-RSA_vs_AUS_Day_1-47_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "KL Rahul",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/6/69/KL_Rahul_at_Femina_Miss_India_2018_Grand_Finale_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+        },
+        {
+          "order": 9,
+          "name": "Arshdeep Singh",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Prime_Minister_Of_Bharat_Shri_Narendra_Damodardas_Modi_with_Arshdeep_Singh_Family_%28Cropped%29.jpg/330px-Prime_Minister_Of_Bharat_Shri_Narendra_Damodardas_Modi_with_Arshdeep_Singh_Family_%28Cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 10,
+          "name": "Matheesha Pathirana",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 200,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "BA1",
+      "order": 3,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Ruturaj Gaikwad",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Ruturaj_Gaikwad.jpeg/330px-Ruturaj_Gaikwad.jpeg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Tilak Varma",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Tilak_Varma_in_March_2026.png/330px-Tilak_Varma_in_March_2026.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Tim David",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 200,
+          "imageUrl": "https://r2.thesportsdb.com/images/media/player/cutout/w99tew1589794489.png"
+        },
+        {
+          "order": 4,
+          "name": "Rinku Singh",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://r2.thesportsdb.com/images/media/player/thumb/j5fjf21742140382.jpg"
+        },
+        {
+          "order": 5,
+          "name": "Vaibhav Sooryavanshi",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Vaibhav_Suryavanshi_meets_PM_Modi.jpg/330px-Vaibhav_Suryavanshi_meets_PM_Modi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 6,
+          "name": "Sai Sudharsan",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Devon Conway",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 200,
+          "imageUrl": "https://r2.thesportsdb.com/images/media/player/thumb/dsueq61707136738.jpg"
+        },
+        {
+          "order": 8,
+          "name": "Dewald Brevis",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Nitish Rana",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Sherfane Rutherford",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 11,
+          "name": "Rajat Patidar",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "AL1",
+      "order": 4,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Shivam Dube",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Shivam_Dube_in_PMO_New_Delhi.jpg/330px-Shivam_Dube_in_PMO_New_Delhi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Will Jacks",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/4_20_Will_Jacks.jpg/330px-4_20_Will_Jacks.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Mitch Santner",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Krunal Pandya",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b3/Krunal_Pandya_and_Hardik_Pandya_%28cropped%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+        },
+        {
+          "order": 5,
+          "name": "Romario Shepherd",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Venkatesh Iyer",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Venkatesh_Iyer.png/330px-Venkatesh_Iyer.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 7,
+          "name": "Cameron Green",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/RSA_vs_AUS_Day_4-Cameron_Green-1.jpg/330px-RSA_vs_AUS_Day_4-Cameron_Green-1.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "Ben Stokes",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/3_14_Captain_Ben_%28cropped%29_%28cropped%29.jpg/330px-3_14_Captain_Ben_%28cropped%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 9,
+          "name": "Ravindra Jadeja",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/PM_Shri_Narendra_Modi_with_Ravindra_Jadeja_%28Cropped%29.jpg/330px-PM_Shri_Narendra_Modi_with_Ravindra_Jadeja_%28Cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        }
+      ]
+    },
+    {
+      "name": "WK1",
+      "order": 5,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Quinton de Kock",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/QUINTON_DE_KOCK_%2815681398316%29.jpg/330px-QUINTON_DE_KOCK_%2815681398316%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Phil Salt",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/2_02_Phil_Salt.jpg/330px-2_02_Phil_Salt.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Ishan Kishan",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Ishan_Kishan.jpg/330px-Ishan_Kishan.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Josh Inglis",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/RSA_vs_AUS_Day_3-Josh_Inglis_04.jpg/330px-RSA_vs_AUS_Day_3-Josh_Inglis_04.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "Rahmanullah Gurbaz",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "Afghanistan",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Ryan Rickelton",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/2_40_Ryan_Rickleton.jpg/330px-2_40_Ryan_Rickleton.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 7,
+          "name": "Jitesh Sharma",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Finn Allen",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 100,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "FA1",
+      "order": 6,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Avesh Khan",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Josh Hazlewood",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/RSA_vs_AUS_Day_1_-_Josh_Hazlewood-1_%28cropped%29.jpg/330px-RSA_vs_AUS_Day_1_-_Josh_Hazlewood-1_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Bhuvneshwar Kumar",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Bhuvneshwar_kumar_With_Rashid_Zirak_%28Bhuvneshwar_Kumar_cropped%29.jpg/330px-Bhuvneshwar_kumar_With_Rashid_Zirak_%28Bhuvneshwar_Kumar_cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Harshit Rana",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Jofra Archer",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 200,
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/d/de/Jofra_Archer_%283%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+        },
+        {
+          "order": 6,
+          "name": "Mohammad Shami",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Mohammed_Shami_Arjuna_Award_%28cropped%29.jpg/330px-Mohammed_Shami_Arjuna_Award_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 7,
+          "name": "Sonny Baker",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/3_34_Sonny_Baker_mugshot.jpg/330px-3_34_Sonny_Baker_mugshot.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "Trent Boult",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/2018.02.03.22.23.14-AUSvNZL_T20_AUS_innings%2C_SCG_%2839533156665%29.jpg/330px-2018.02.03.22.23.14-AUSvNZL_T20_AUS_innings%2C_SCG_%2839533156665%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 9,
+          "name": "Mayank Yadav",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Deepak Chahar",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Deepak_Chahar.jpg/330px-Deepak_Chahar.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        }
+      ]
+    },
+    {
+      "name": "SP1",
+      "order": 7,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Noor Ahmad",
+          "role": "Spinner",
+          "isOverseas": true,
+          "nationality": "Afghanistan",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Varun Chakaravarthy",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Ravi Bishnoi",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Yuzvendra Chahal",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Yuzvendra_Chahal_in_PMO_New_Delhi.jpg/330px-Yuzvendra_Chahal_in_PMO_New_Delhi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "Kuldeep Yadav",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Kuldeep_Yadav_in_PMO_New_Delhi.jpg/330px-Kuldeep_Yadav_in_PMO_New_Delhi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 6,
+          "name": "Mujeeb Ur Rahman",
+          "role": "Spinner",
+          "isOverseas": true,
+          "nationality": "Afghanistan",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Mujeeb_Ur_Rahman_celebrating.jpg/330px-Mujeeb_Ur_Rahman_celebrating.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 7,
+          "name": "Akeal Hosein",
+          "role": "Spinner",
+          "isOverseas": true,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Rahul Chahar",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Sai Kishore",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/4_15_Sai_Kishore.jpg/330px-4_15_Sai_Kishore.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 10,
+          "name": "Allah Mohammad Ghazanfar",
+          "role": "Spinner",
+          "isOverseas": true,
+          "nationality": "Afghanistan",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 11,
+          "name": "Maheesh Theekshana",
+          "role": "Spinner",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 12,
+          "name": "Suyash Sharma",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Suyash_Sharma.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+        },
+        {
+          "order": 13,
+          "name": "Arab Gul",
+          "role": "Spinner",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "UBA1",
+      "order": 8,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Ayush Mhatre",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Naman Dhir",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Shahrukh Khan",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Angkrish Raghuvanshi",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Nehal Wadhera",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Ramandeep Singh",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Shubham Dubey",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Lhuan-dre Pretorius",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Aniket Verma",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Ravichandran Smaran",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "UAL1",
+      "order": 9,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Prashant Veer",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Rajangad Bawa",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Anukul Roy",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Harsh Dubey",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Harpreet Brar",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Samant Jakhar",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Shreyas Gopal",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Rajasthan_Royals_player_Shreyas_Gopal_in_a_post-match_presentation_during_2019_Indian_Premier_League.png/330px-Rajasthan_Royals_player_Shreyas_Gopal_in_a_post-match_presentation_during_2019_Indian_Premier_League.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "Divyansh Joshi",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Kartik Yadav",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Manvanth Kumar",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 11,
+          "name": "Kanishk Chouhan",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 12,
+          "name": "Sairaj Patil",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "UWK1",
+      "order": 10,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Urvil Patel",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Kartik Sharma",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Abishek Porel",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Kumar Kushagra",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Anuj Rawat",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "SDNV Prasad",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Salil Arora",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Vishnu Vinod",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Tejasvi Dahiya",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Siddharth Joon",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "UFA1",
+      "order": 11,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Anshul Kamboj",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Anshul_Kamboj.jpg/330px-Anshul_Kamboj.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Ashwani Kumar",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Rasikh Dar",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/IG_20231222_080959.jpg/330px-IG_20231222_080959.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Sushant Mishra",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Auqib Nabi",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Auqib_Nabi_bowling_in_a_Ranji_Trophy_2024-25_match_against_Meghalaya_in_Shillong.jpg/330px-Auqib_Nabi_bowling_in_a_Ranji_Trophy_2024-25_match_against_Meghalaya_in_Shillong.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 6,
+          "name": "Vijaykumar Vyshak",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Yash Thakur",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Prince Yadav",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "USP1",
+      "order": 12,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Vipraj Nigam",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Digvesh Singh Rathi",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Manav Suthar",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Raghu Sharma",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Jhathavedh Subramanyan",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Vicky Ostwal",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/en/thumb/4/41/Flag_of_India.svg/330px-Flag_of_India.svg.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 7,
+          "name": "Badal Rawat",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Prashant Solanki",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "BA2",
+      "order": 13,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Devdutt Padikkal",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Devdutt_Padikkal.jpg/330px-Devdutt_Padikkal.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Rovman Powell",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "West Indies",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Dasun Shanaka",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Shimron Hetmyer",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Shimron_Hetmyer.jpg/330px-Shimron_Hetmyer.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "David Miller",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Tristan Stubbs",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Aiden Markram",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Aiden_Markram_interview_after_WTC_final_2025_%28cropped%29.png/330px-Aiden_Markram_interview_after_WTC_final_2025_%28cropped%29.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "Glenn Phillips",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Bevon Jacobs",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Bevon_Jacobs.jpg/330px-Bevon_Jacobs.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 10,
+          "name": "Sarfaraz Khan",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 11,
+          "name": "Jordan Cox",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "AL2",
+      "order": 14,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Riyan Parag",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Nitish Kumar Reddy",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Nitish_Kumar_Reddy_BGT_2024_%28cropped%29_2.jpg/330px-Nitish_Kumar_Reddy_BGT_2024_%28cropped%29_2.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Rachin Ravindra",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Rachin_Ravindra.jpg/330px-Rachin_Ravindra.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Axar Patel",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Axar_Patel_in_PMO_New_Delhi.jpg/330px-Axar_Patel_in_PMO_New_Delhi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "Marcus Stoinis",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/2018.01.21.15.22.25-Stoinis_%2839081521620%29.jpg/330px-2018.01.21.15.22.25-Stoinis_%2839081521620%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 6,
+          "name": "Sam Curran",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/The_Prime_Minister_welcomes_the_World_Cup_winning_cricketers_%2852764650104%29_-_Sam_Curran_%28cropped%29.jpg/330px-The_Prime_Minister_welcomes_the_World_Cup_winning_cricketers_%2852764650104%29_-_Sam_Curran_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 7,
+          "name": "Washington Sundar",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Washington_Sundar.jpg/330px-Washington_Sundar.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "Wanindu Hasaranga",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Waniya.jpg/330px-Waniya.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 9,
+          "name": "Wiaan Mulder",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/RSA_vs_AUS_Day_2-38.jpg/330px-RSA_vs_AUS_Day_2-38.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 10,
+          "name": "Jamie Overton",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Jamie_Overton.jpg/330px-Jamie_Overton.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        }
+      ]
+    },
+    {
+      "name": "WK2",
+      "order": 15,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Tim Seifert",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Dhruv Jurel",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Dhruv_Jurel.jpg/330px-Dhruv_Jurel.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Donovan Ferreira",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Shai Hope",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "West Indies",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Shai_Hope.jpg/330px-Shai_Hope.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "Prabhsimran Singh",
+          "role": "Wicket-Keeper",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Connor Esterhuizen",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Sam Harper",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Andries Gous",
+          "role": "Wicket-Keeper",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 75,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "FA2",
+      "order": 16,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Mohammed Siraj",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Prime_Minister_Of_Bharat_Shri_Narendra_Damodardas_Modi_with_Mohammad_Siraj_%28cropped%29.jpg/330px-Prime_Minister_Of_Bharat_Shri_Narendra_Damodardas_Modi_with_Mohammad_Siraj_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Kagiso Rabada",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/RSA_vs_AUS_Day_2_-_Kagiso_Rabada.jpg/330px-RSA_vs_AUS_Day_2_-_Kagiso_Rabada.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Prasidh Krishna",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Prasidh_Krishna.jpg/330px-Prasidh_Krishna.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Gerald Coetzee",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/RSA_vs_AUS_Day_2_-_Gerald_Coetzee.jpg/330px-RSA_vs_AUS_Day_2_-_Gerald_Coetzee.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "Fazalhaq Farooqi",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Afghanistan",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Fazalhaq_Farooqi.jpg/330px-Fazalhaq_Farooqi.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 6,
+          "name": "Adam Milne",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 200,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Will O'Rourke",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 200,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/2_14_Will_O%27Rourke_mugshot.jpg/330px-2_14_Will_O%27Rourke_mugshot.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "Tushar Deshpande",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Tushar_Deshpande.jpg/330px-Tushar_Deshpande.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 9,
+          "name": "Jacob Duffy",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/1_01_Jacob_Duffy.jpg/330px-1_01_Jacob_Duffy.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 10,
+          "name": "Nuwan Thushara",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 100,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "UBA2",
+      "order": 17,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Ravi Singh",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Ashutosh Sharma",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Sameer Rizvi",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Sameer_rizvi_With_Rashid_Zirak.jpg/330px-Sameer_rizvi_With_Rashid_Zirak.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Paul Walter",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Priyansh Arya",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Shashank Singh",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Ayush Badoni",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Abdul Samad",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Uday Saharan",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Rahul Tewatia",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 40,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "UAL2",
+      "order": 18,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Vikalp Tiwari",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Sukhdeep Singh Bajwa",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Aryaman Singh Dhaliwal",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Nikhil Chaudhary",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Aman Khan",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Rohan Rana",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Emanjot Singh Chahal",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Arjun Tendulkar",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Atendulkarwedding.jpg/330px-Atendulkarwedding.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 9,
+          "name": "Arshad Khan",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Md Kounain Quraishi",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 11,
+          "name": "Yash Rathod",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 12,
+          "name": "Amshi de Silva",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 30,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "UFA2",
+      "order": 19,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Jakeem Pollard",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 40,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Navpreet Singh",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Pratyush Kumar",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Abhinandan Singh",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/en/thumb/d/d4/Royal_Challengers_Bengaluru_Logo.svg/330px-Royal_Challengers_Bengaluru_Logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "Saurabh Dubey",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Onkar Tarmale",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "JJ Basson",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Brijesh Sharma",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Sakib Hussain",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "USP2",
+      "order": 20,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Manimaran Siddharth",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Yash Punja",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Bailapudi Yeswanth",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Krains Fuletra",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Zeeshan Ansari",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Tripurana Vijay",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Kartik Chadha",
+          "role": "Spinner",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Khairullah Nikmal",
+          "role": "Spinner",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Joshua Brown",
+          "role": "Spinner",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 30,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "BA3",
+      "order": 21,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Manish Pandey",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Manish_Pandey_%283%29.jpg/330px-Manish_Pandey_%283%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Rahul Tripathi",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Prithvi Shaw",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Prithvi_shaw.png/330px-Prithvi_shaw.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Cooper Connolly",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 75,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/RSA_vs_AUS_Day_-Cooper_Connolly-1.jpg/330px-RSA_vs_AUS_Day_-Cooper_Connolly-1.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "Tom Banton",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Pathum Nissanka",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Sineth Jayawardena",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Pavan Rathnayake",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Tim Robinson",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Tawhid Hridoy",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "Bangladesh",
+          "basePrice": 75,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Towhid_Hridoy.jpg/330px-Towhid_Hridoy.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 11,
+          "name": "Jordan Hermann",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 75,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "AL3",
+      "order": 22,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Shardul Thakur",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Corbin Bosch",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Tom Curran",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Dan Lawrence",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Dan_Lawrence_May_2026.jpg/330px-Dan_Lawrence_May_2026.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "Brydon Carse",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/1_24_Brydon_Carse.jpg/330px-1_24_Brydon_Carse.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 6,
+          "name": "Azmatullah Omarzai",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Afghanistan",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Jason Holder",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "West Indies",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Jason_Holder.jpg/330px-Jason_Holder.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "Daniel Sams",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Daniel_Sams_Batting.jpg/330px-Daniel_Sams_Batting.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 9,
+          "name": "Keemo Paul",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Mohammad Nabi",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Afghanistan",
+          "basePrice": 100,
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/4/49/Mohammad_Nabi-Australia.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+        }
+      ]
+    },
+    {
+      "name": "FA3",
+      "order": 23,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Shamar Joseph",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Nandre Burger",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Sandeep Sharma",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Nahid Rana",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Bangladesh",
+          "basePrice": 100,
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/e/ea/Nahid_Rana_2024_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+        },
+        {
+          "order": 5,
+          "name": "Thangarasu Natarajan",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/T_Natarajan.jpg/330px-T_Natarajan.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 6,
+          "name": "Khaleel Ahmed",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/2_29_Khaleel_mugshot.jpg/330px-2_29_Khaleel_mugshot.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 7,
+          "name": "Nathan Ellis",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Lungi Ngidi",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Lungi_Ngidi_2022.jpg/330px-Lungi_Ngidi_2022.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 9,
+          "name": "Kyle Jamieson",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Kyle_Jamieson_2015_%28cropped%29.jpg/330px-Kyle_Jamieson_2015_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 10,
+          "name": "Jaydev Unadkat",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/2_09_Jaydev_Unadkat_1.jpg/330px-2_09_Jaydev_Unadkat_1.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 11,
+          "name": "Mukesh Kumar",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "UBA3",
+      "order": 24,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Daksh Kamra",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Ramakrishna Ghosh",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Krish Bhagat",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Rahul Kumar",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Sarthak Ranjan",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Aman Rao",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Pukhraj Mann",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Kodimela Himateja",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Shivang Kumar",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Ashwin Hebbar",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "UFA3",
+      "order": 25,
+      "isAccelerated": false,
+      "players": [
+        {
+          "order": 1,
+          "name": "Praful Hinge",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Abhilash Shetty",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Vivek Shelar",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Gurnoor Brar",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Akash Singh",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Raj Limbani",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Ashok Sharma",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Tom Balkin",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Gideon Peters",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 30,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "AL4",
+      "order": 26,
+      "isAccelerated": true,
+      "players": [
+        {
+          "order": 1,
+          "name": "Matthew Forde",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "West Indies",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "George Linde",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Dunith Wellalage",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Zak Foulkes",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Duan Jansen",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Will Sutherland",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Will_Sutherland_2023_BBL_%28cropped%29.png/330px-Will_Sutherland_2023_BBL_%28cropped%29.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 7,
+          "name": "Jack Edwards",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Nathan Smith",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "James Coles",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 75,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/2_45_James_Coles_mugshot.jpg/330px-2_45_James_Coles_mugshot.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 10,
+          "name": "Shahbaz Ahmed",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "FA4",
+      "order": 27,
+      "isAccelerated": true,
+      "players": [
+        {
+          "order": 1,
+          "name": "Akash Deep",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Akash_Deep.jpg/330px-Akash_Deep.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 2,
+          "name": "Xavier Bartlett",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Ben Dwarshuis",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/20261111_Dwarshuis.jpg/330px-20261111_Dwarshuis.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Spencer Johnson",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Dushmantha Chameera",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Mohsin Khan",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Harshal Patel",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Anrich Nortje",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Jayden Seales",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "India",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Billy Stanlake",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/2018.02.03.19.47.57-Billy_Stanlake_%2840429028151%29.jpg/330px-2018.02.03.19.47.57-Billy_Stanlake_%2840429028151%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        }
+      ]
+    },
+    {
+      "name": "UBA4",
+      "order": 28,
+      "isAccelerated": true,
+      "players": [
+        {
+          "order": 1,
+          "name": "Sahil Parakh",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Madhav Tiwari",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Musheer Khan",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Harnoor Singh",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/en/thumb/4/41/Flag_of_India.svg/330px-Flag_of_India.svg.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 5,
+          "name": "Akshat Raghuwanshi",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Mukul Choudhary",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Arshin Kulkarni",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Suryansh Shedge",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Suryansh_Shedge.jpg/330px-Suryansh_Shedge.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 9,
+          "name": "Nishant Sindhu",
+          "role": "Batter",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 30,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Matthew de Villiers",
+          "role": "Batter",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 30,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "AL5",
+      "order": 29,
+      "isAccelerated": true,
+      "players": [
+        {
+          "order": 1,
+          "name": "Jayant Yadav",
+          "role": "All-Rounder",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Roston Chase",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "West Indies",
+          "basePrice": 75,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Roston_Chase_batting_at_Perth_Stadium%2C_First_Test_Australia_versus_West_Indies%2C_2_December_2022_09.jpg/330px-Roston_Chase_batting_at_Perth_Stadium%2C_First_Test_Australia_versus_West_Indies%2C_2_December_2022_09.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 3,
+          "name": "Chris Green",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 4,
+          "name": "Eathan Bosch",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Jason Smith",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Nqobani Mokoena",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Shamar Springer",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "West Indies",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Dian Forrester",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Shamim Hossain",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Bangladesh",
+          "basePrice": 75,
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/3/32/Shamim_cricketer.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+        },
+        {
+          "order": 10,
+          "name": "Jordan Thompson",
+          "role": "All-Rounder",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "FA5",
+      "order": 30,
+      "isAccelerated": true,
+      "players": [
+        {
+          "order": 1,
+          "name": "Ottneil Baartman",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Matthew Fisher",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Blair Tickner",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "New Zealand",
+          "basePrice": 100,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/1_03_Blair_Tickner.jpg/330px-1_03_Blair_Tickner.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Riley Meredith",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 100,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Gurjapneet Singh",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Mukesh Choudhary",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Yash Dayal",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 8,
+          "name": "Vaibhav Arora",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Kartik Tyagi",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 10,
+          "name": "Yudhvir Singh Charak",
+          "role": "Fast Bowler",
+          "isOverseas": false,
+          "nationality": "India",
+          "basePrice": 75,
+          "imageUrl": null
+        }
+      ]
+    },
+    {
+      "name": "FA6",
+      "order": 31,
+      "isAccelerated": true,
+      "players": [
+        {
+          "order": 1,
+          "name": "Eshan Malinga",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 2,
+          "name": "Mahli Beardman",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Australia",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 3,
+          "name": "Richard Gleeson",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 75,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Richard_Gleeson.jpg/330px-Richard_Gleeson.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 4,
+          "name": "Kwena Maphaka",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 5,
+          "name": "Dilshan Madushanka",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Sri Lanka",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 6,
+          "name": "Blessing Muzarabani",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Zimbabwe",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 7,
+          "name": "Taskin Ahmed",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Bangladesh",
+          "basePrice": 75,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/2023-08-05_Prime_Minister_Sheikh_Hasina_presents_Sheikh_Kamal_National_Sports_Council_Award_%28PID-0014441%29_%28cropped%29.jpg/330px-2023-08-05_Prime_Minister_Sheikh_Hasina_presents_Sheikh_Kamal_National_Sports_Council_Award_%28PID-0014441%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 8,
+          "name": "Hasan Mahmud",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "Overseas",
+          "basePrice": 75,
+          "imageUrl": null
+        },
+        {
+          "order": 9,
+          "name": "Matthew Potts",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 75,
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/2_14_Matthew_Potts_mugshot.jpg/330px-2_14_Matthew_Potts_mugshot.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+        },
+        {
+          "order": 10,
+          "name": "Reece Topley",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "England",
+          "basePrice": 75,
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/3/34/Reece_Topley_%28cropped%29.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+        },
+        {
+          "order": 11,
+          "name": "Lizaad Williams",
+          "role": "Fast Bowler",
+          "isOverseas": true,
+          "nationality": "South Africa",
+          "basePrice": 75,
+          "imageUrl": null
+        }
+      ]
+    }
+  ]
+}

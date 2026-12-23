@@ -1,0 +1,1348 @@
+import { customAlphabet } from 'nanoid';
+import { pool, query, withTransaction } from '../db/pool.js';
+import { AUCTION_CONSTANTS, TEAM_MAP, TEAMS } from '../constants/teams.js';
+import { getNextBidAmount, getRequiredReserve, validateBid, validateTrade } from './auctionRules.js';
+
+const generateRoomCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 6);
+
+function formatLakhs(lakhs) {
+  if (lakhs >= 100) {
+    const cr = lakhs / 100;
+    return `₹${Number.isInteger(cr) ? cr : cr.toFixed(2).replace(/\.?0+$/, '')} Cr`;
+  }
+  return `₹${lakhs} L`;
+}
+
+class RoomManager {
+  constructor() {
+    this.io = null;
+    this.locks = new Map();            // roomCode -> Promise chain
+    this.auctionTimers = new Map();    // roomCode -> Timeout
+    this.countdownTimers = new Map();  // roomCode -> Timeout
+    this.hostTransferTimers = new Map(); // roomCode -> Timeout
+    this.cleanupTimers = new Map();    // roomCode -> Timeout
+    this.pausedRemainingMs = new Map(); // roomCode -> number
+  }
+
+  setIO(io) {
+    this.io = io;
+  }
+
+  async withRoomLock(roomCode, fn) {
+    const prev = this.locks.get(roomCode) || Promise.resolve();
+    let release;
+    const next = new Promise((resolve) => {
+      release = resolve;
+    });
+    this.locks.set(roomCode, prev.then(() => next));
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
+
+  clearTimer(map, roomCode) {
+    const t = map.get(roomCode);
+    if (t) {
+      clearTimeout(t);
+      map.delete(roomCode);
+    }
+  }
+
+  clearAllTimers(roomCode) {
+    this.clearTimer(this.auctionTimers, roomCode);
+    this.clearTimer(this.countdownTimers, roomCode);
+    this.clearTimer(this.hostTransferTimers, roomCode);
+    this.clearTimer(this.cleanupTimers, roomCode);
+    this.pausedRemainingMs.delete(roomCode);
+  }
+
+  async addSystemMessage(roomId, message, client = pool) {
+    await client.query(
+      `INSERT INTO chat_messages (room_id, sender_name, is_system, message)
+       VALUES ($1, 'System', TRUE, $2)`,
+      [roomId, message]
+    );
+  }
+
+  async getRoomByCode(roomCode) {
+    const res = await query('SELECT * FROM rooms WHERE code = $1', [roomCode.toUpperCase()]);
+    return res.rows[0] || null;
+  }
+
+  async getPublicRooms() {
+    const res = await query(`
+      SELECT
+        r.id, r.code, r.status, r.created_at, r.settings,
+        (SELECT COUNT(*) FROM room_teams rt WHERE rt.room_id = r.id AND rt.owner_session_id IS NOT NULL)::int AS occupied_teams,
+        (SELECT COALESCE(ARRAY_AGG(rt.team_code), '{}') FROM room_teams rt WHERE rt.room_id = r.id AND rt.owner_session_id IS NOT NULL) AS occupied_team_codes,
+        (SELECT COUNT(*) FROM participants p WHERE p.room_id = r.id AND p.is_online = TRUE)::int AS online_count,
+        (SELECT COUNT(*) FROM participants p WHERE p.room_id = r.id AND p.is_online = TRUE AND p.team_code IS NULL)::int AS spectator_count
+      FROM rooms r
+      WHERE r.type = 'public' AND r.status != 'results'
+      ORDER BY r.created_at DESC
+    `);
+
+    const waiting = [];
+    const playing = [];
+    for (const row of res.rows) {
+      if (row.status === 'waiting' || row.status === 'countdown') {
+        waiting.push(row);
+      } else {
+        playing.push(row);
+      }
+    }
+    return { waiting, playing };
+  }
+
+  async getRoomState(roomCode) {
+    const room = await this.getRoomByCode(roomCode);
+    if (!room) return null;
+
+    const [teamsRes, participantsRes, playersRes, tradesRes, chatRes] = await Promise.all([
+      query('SELECT * FROM room_teams WHERE room_id = $1 ORDER BY id ASC', [room.id]),
+      query('SELECT * FROM participants WHERE room_id = $1 ORDER BY joined_at ASC', [room.id]),
+      query(`
+        SELECT
+          rp.id AS room_player_id, rp.player_id, rp.status, rp.team_code, rp.sold_price, rp.available_for_trade, rp.sold_at,
+          p.name, p.set_name, p.set_order, p.player_order, p.is_accelerated, p.base_price,
+          p.nationality, p.country_code, p.is_overseas, p.role, p.batting_hand, p.bowling_style, p.image_url
+        FROM room_players rp
+        JOIN players p ON p.id = rp.player_id
+        WHERE rp.room_id = $1
+        ORDER BY p.set_order ASC, p.player_order ASC
+      `, [room.id]),
+      query('SELECT * FROM trades WHERE room_id = $1 ORDER BY created_at DESC LIMIT 100', [room.id]),
+      query('SELECT * FROM chat_messages WHERE room_id = $1 ORDER BY created_at ASC LIMIT 200', [room.id])
+    ]);
+
+    const playersByTeam = {};
+    for (const t of TEAMS) playersByTeam[t.code] = [];
+
+    let currentPlayer = null;
+    const setsMap = new Map();
+
+    for (const p of playersRes.rows) {
+      if (p.player_id === room.current_player_id) {
+        currentPlayer = p;
+      }
+      if (p.status === 'sold' && p.team_code && playersByTeam[p.team_code]) {
+        playersByTeam[p.team_code].push(p);
+      }
+      if (!setsMap.has(p.set_name)) {
+        setsMap.set(p.set_name, {
+          name: p.set_name,
+          order: p.set_order,
+          isAccelerated: p.is_accelerated,
+          total: 0,
+          upcoming: 0,
+          sold: 0,
+          unsold: 0
+        });
+      }
+      const s = setsMap.get(p.set_name);
+      s.total++;
+      if (p.status === 'upcoming' || p.status === 'active') s.upcoming++;
+      else if (p.status === 'sold') s.sold++;
+      else if (p.status === 'unsold') s.unsold++;
+    }
+
+    const participantBySession = Object.fromEntries(
+      participantsRes.rows.map((pt) => [pt.session_id, pt])
+    );
+
+    const teams = teamsRes.rows.map((rt) => {
+      const squad = playersByTeam[rt.team_code] || [];
+      const overseasCount = squad.filter((p) => p.is_overseas).length;
+      const owner = rt.owner_session_id ? participantBySession[rt.owner_session_id] : null;
+      return {
+        ...rt,
+        ...TEAM_MAP[rt.team_code],
+        ownerUsername: owner?.username || null,
+        ownerOnline: owner?.is_online ?? false,
+        squadCount: squad.length,
+        overseasCount,
+        indianCount: squad.length - overseasCount,
+        squad
+      };
+    });
+
+    const nextBidAmount = currentPlayer
+      ? getNextBidAmount(currentPlayer.base_price, room.current_bid, room.highest_bidder_team_code)
+      : 0;
+
+    return {
+      room: {
+        ...room,
+        nextBidAmount,
+        pausedRemainingMs: this.pausedRemainingMs.get(room.code) || null
+      },
+      teams,
+      participants: participantsRes.rows,
+      currentPlayer,
+      sets: Array.from(setsMap.values()),
+      roomPlayers: playersRes.rows,
+      trades: tradesRes.rows,
+      chatMessages: chatRes.rows
+    };
+  }
+
+  async broadcastState(roomCode) {
+    if (!this.io) return;
+    const state = await this.getRoomState(roomCode);
+    if (state) {
+      this.io.to(roomCode).emit('room:state', state);
+    }
+  }
+
+  async createRoom({ type = 'public', sessionId, username }) {
+    const cleanType = type === 'private' ? 'private' : 'public';
+    const cleanName = (username || 'Player').trim().slice(0, 24) || 'Player';
+
+    let code = generateRoomCode();
+    // Ensure uniqueness
+    for (let i = 0; i < 5; i++) {
+      const existing = await this.getRoomByCode(code);
+      if (!existing) break;
+      code = generateRoomCode();
+    }
+
+    await withTransaction(async (client) => {
+      const roomRes = await client.query(
+        `INSERT INTO rooms (code, type, status, host_session_id)
+         VALUES ($1, $2, 'waiting', $3) RETURNING *`,
+        [code, cleanType, sessionId]
+      );
+      const room = roomRes.rows[0];
+
+      for (const team of TEAMS) {
+        await client.query(
+          `INSERT INTO room_teams (room_id, team_code, remaining_purse, spent_purse)
+           VALUES ($1, $2, $3, 0)`,
+          [room.id, team.code, AUCTION_CONSTANTS.STARTING_PURSE_LAKHS]
+        );
+      }
+
+      await client.query(
+        `INSERT INTO participants (room_id, session_id, username, role, is_online)
+         VALUES ($1, $2, $3, 'host', TRUE)`,
+        [room.id, sessionId, cleanName]
+      );
+
+      await client.query(
+        `INSERT INTO room_players (room_id, player_id, status)
+         SELECT $1, id, 'upcoming' FROM players ORDER BY set_order ASC, player_order ASC`,
+        [room.id]
+      );
+
+      await this.addSystemMessage(room.id, `${cleanName} created the room.`, client);
+    });
+
+    return this.getRoomState(code);
+  }
+
+  async joinRoom({ roomCode, sessionId, username }) {
+    const code = roomCode.toUpperCase();
+    const cleanName = (username || 'Player').trim().slice(0, 24) || 'Player';
+
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) {
+        throw new Error('Room not found or has expired.');
+      }
+
+      // Cancel empty-room deletion timer if someone joins/reconnects
+      this.clearTimer(this.cleanupTimers, code);
+      if (room.status !== 'results' && room.cleanup_at) {
+        await query('UPDATE rooms SET cleanup_at = NULL WHERE id = $1', [room.id]);
+      }
+
+      const existingRes = await query(
+        'SELECT * FROM participants WHERE room_id = $1 AND session_id = $2',
+        [room.id, sessionId]
+      );
+      const existing = existingRes.rows[0];
+
+      if (existing) {
+        await query(
+          `UPDATE participants SET is_online = TRUE, disconnected_at = NULL, username = $1
+           WHERE id = $2`,
+          [cleanName, existing.id]
+        );
+
+        // If original host reconnects, restore their main host status
+        if (room.host_session_id === sessionId) {
+          this.clearTimer(this.hostTransferTimers, code);
+          if (room.temp_host_session_id) {
+            await query('UPDATE rooms SET temp_host_session_id = NULL WHERE id = $1', [room.id]);
+            await this.addSystemMessage(room.id, `Original host ${cleanName} reconnected and resumed control.`);
+          }
+        }
+      } else {
+        await query(
+          `INSERT INTO participants (room_id, session_id, username, role, is_online)
+           VALUES ($1, $2, $3, 'spectator', TRUE)`,
+          [room.id, sessionId, cleanName]
+        );
+        await this.addSystemMessage(room.id, `${cleanName} joined the room.`);
+      }
+
+      await this.broadcastState(code);
+      return this.getRoomState(code);
+    });
+  }
+
+  async handleDisconnect({ roomCode, sessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) return;
+
+      await query(
+        `UPDATE participants SET is_online = FALSE, disconnected_at = NOW()
+         WHERE room_id = $1 AND session_id = $2`,
+        [room.id, sessionId]
+      );
+
+      const onlineRes = await query(
+        'SELECT * FROM participants WHERE room_id = $1 AND is_online = TRUE',
+        [room.id]
+      );
+
+      // If everyone is offline, start 1-minute cleanup grace period
+      if (onlineRes.rows.length === 0 && room.status !== 'results') {
+        this.clearTimer(this.cleanupTimers, code);
+        const cleanupAt = new Date(Date.now() + AUCTION_CONSTANTS.EMPTY_ROOM_CLEANUP_MS);
+        await query('UPDATE rooms SET cleanup_at = $1 WHERE id = $2', [cleanupAt, room.id]);
+
+        const timer = setTimeout(() => {
+          this.deleteRoom(code).catch((e) => console.error('Room cleanup error:', e));
+        }, AUCTION_CONSTANTS.EMPTY_ROOM_CLEANUP_MS);
+        this.cleanupTimers.set(code, timer);
+      }
+
+      // If main host disconnected, start 1-minute host transfer timer
+      if (room.host_session_id === sessionId && room.status !== 'results') {
+        this.clearTimer(this.hostTransferTimers, code);
+        const timer = setTimeout(() => {
+          this.transferHostOnTimeout(code).catch((e) => console.error('Host transfer error:', e));
+        }, AUCTION_CONSTANTS.HOST_TRANSFER_GRACE_MS);
+        this.hostTransferTimers.set(code, timer);
+      }
+
+      await this.broadcastState(code);
+    });
+  }
+
+  async transferHostOnTimeout(roomCode) {
+    return this.withRoomLock(roomCode, async () => {
+      const room = await this.getRoomByCode(roomCode);
+      if (!room || room.status === 'results') return;
+
+      const hostRes = await query(
+        'SELECT * FROM participants WHERE room_id = $1 AND session_id = $2',
+        [room.id, room.host_session_id]
+      );
+      if (hostRes.rows[0]?.is_online) return; // Host reconnected in time
+
+      const onlineRes = await query(
+        'SELECT * FROM participants WHERE room_id = $1 AND is_online = TRUE',
+        [room.id]
+      );
+      if (onlineRes.rows.length === 0) return;
+
+      let successor = null;
+      if (room.co_host_session_id) {
+        successor = onlineRes.rows.find((p) => p.session_id === room.co_host_session_id);
+      }
+      if (!successor) {
+        const idx = Math.floor(Math.random() * onlineRes.rows.length);
+        successor = onlineRes.rows[idx];
+      }
+
+      await query('UPDATE rooms SET temp_host_session_id = $1 WHERE id = $2', [
+        successor.session_id,
+        room.id
+      ]);
+      await this.addSystemMessage(room.id, `Host transferred to ${successor.username}.`);
+      await this.broadcastState(roomCode);
+    });
+  }
+
+  async deleteRoom(roomCode) {
+    const code = roomCode.toUpperCase();
+    this.clearAllTimers(code);
+    await query('DELETE FROM rooms WHERE code = $1', [code]);
+    if (this.io) {
+      this.io.to(code).emit('room:deleted', { message: 'Room has been closed and deleted.' });
+    }
+    this.locks.delete(code);
+  }
+
+  isEffectiveHost(room, sessionId) {
+    if (room.temp_host_session_id) {
+      return room.temp_host_session_id === sessionId || room.host_session_id === sessionId;
+    }
+    return room.host_session_id === sessionId;
+  }
+
+  isHostOrCoHost(room, sessionId) {
+    return this.isEffectiveHost(room, sessionId) || room.co_host_session_id === sessionId;
+  }
+
+  async selectTeam({ roomCode, sessionId, teamCode }) {
+    const code = roomCode.toUpperCase();
+    if (!TEAM_MAP[teamCode]) throw new Error('Invalid team code.');
+
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+      if (room.status === 'results') throw new Error('Auction has ended.');
+
+      const participantRes = await query(
+        'SELECT * FROM participants WHERE room_id = $1 AND session_id = $2',
+        [room.id, sessionId]
+      );
+      const participant = participantRes.rows[0];
+      if (!participant) throw new Error('Participant not found.');
+
+      const settings = room.settings || {};
+      const isOngoing = room.status === 'live' || room.status === 'paused';
+      if (isOngoing && settings.lateJoin === false && !participant.team_code) {
+        throw new Error('Late joining as a team owner is disabled by the host.');
+      }
+
+      const targetTeamRes = await query(
+        'SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2',
+        [room.id, teamCode]
+      );
+      const targetTeam = targetTeamRes.rows[0];
+      if (targetTeam.owner_session_id && targetTeam.owner_session_id !== sessionId) {
+        throw new Error(`${TEAM_MAP[teamCode].city} is already occupied.`);
+      }
+
+      await withTransaction(async (client) => {
+        // Release previous team if any
+        if (participant.team_code && participant.team_code !== teamCode) {
+          await client.query(
+            'UPDATE room_teams SET owner_session_id = NULL WHERE room_id = $1 AND team_code = $2',
+            [room.id, participant.team_code]
+          );
+        }
+
+        await client.query(
+          'UPDATE room_teams SET owner_session_id = $1 WHERE room_id = $2 AND team_code = $3',
+          [sessionId, room.id, teamCode]
+        );
+
+        const nextRole = participant.role === 'spectator' ? 'owner' : participant.role;
+        await client.query(
+          'UPDATE participants SET team_code = $1, role = $2 WHERE id = $3',
+          [teamCode, nextRole, participant.id]
+        );
+
+        await this.addSystemMessage(
+          room.id,
+          `${participant.username} selected ${TEAM_MAP[teamCode].city}.`,
+          client
+        );
+      });
+
+      // Check if all 10 teams are now occupied
+      const occupiedRes = await query(
+        'SELECT COUNT(*)::int AS cnt FROM room_teams WHERE room_id = $1 AND owner_session_id IS NOT NULL',
+        [room.id]
+      );
+      if (occupiedRes.rows[0].cnt === AUCTION_CONSTANTS.MAX_TEAMS && room.status === 'waiting') {
+        await this.beginAutoStartCountdown(code, room.id);
+      }
+
+      await this.broadcastState(code);
+    });
+  }
+
+  async leaveTeam({ roomCode, sessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+
+      const pRes = await query(
+        'SELECT * FROM participants WHERE room_id = $1 AND session_id = $2',
+        [room.id, sessionId]
+      );
+      const p = pRes.rows[0];
+      if (!p || !p.team_code) return;
+
+      const oldCity = TEAM_MAP[p.team_code]?.city || p.team_code;
+      await withTransaction(async (client) => {
+        await client.query(
+          'UPDATE room_teams SET owner_session_id = NULL WHERE room_id = $1 AND team_code = $2',
+          [room.id, p.team_code]
+        );
+        const nextRole = p.role === 'owner' ? 'spectator' : p.role;
+        await client.query(
+          'UPDATE participants SET team_code = NULL, role = $1 WHERE id = $2',
+          [nextRole, p.id]
+        );
+        await this.addSystemMessage(room.id, `${p.username} released ${oldCity}.`, client);
+      });
+
+      if (room.status === 'countdown') {
+        this.clearTimer(this.countdownTimers, code);
+        await query("UPDATE rooms SET status = 'waiting', phase_ends_at = NULL WHERE id = $1", [room.id]);
+        await this.addSystemMessage(room.id, 'Auto-start countdown cancelled because a team became available.');
+      }
+
+      await this.broadcastState(code);
+    });
+  }
+
+  async beginAutoStartCountdown(roomCode, roomId) {
+    this.clearTimer(this.countdownTimers, roomCode);
+    const endsAt = new Date(Date.now() + AUCTION_CONSTANTS.AUTO_START_COUNTDOWN_SEC * 1000);
+    await query("UPDATE rooms SET status = 'countdown', phase_ends_at = $1 WHERE id = $2", [endsAt, roomId]);
+    await this.addSystemMessage(roomId, 'All 10 teams occupied! Auction starting in 10 seconds...');
+
+    const timer = setTimeout(() => {
+      this.withRoomLock(roomCode, async () => {
+        const room = await this.getRoomByCode(roomCode);
+        if (room && room.status === 'countdown') {
+          await this._startAuctionInternal(room);
+        }
+      }).catch((e) => console.error('Auto-start error:', e));
+    }, AUCTION_CONSTANTS.AUTO_START_COUNTDOWN_SEC * 1000);
+
+    this.countdownTimers.set(roomCode, timer);
+  }
+
+  async cancelCountdown({ roomCode, sessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room || room.status !== 'countdown') return;
+      if (!this.isEffectiveHost(room, sessionId)) {
+        throw new Error('Only the host can cancel the countdown.');
+      }
+      this.clearTimer(this.countdownTimers, code);
+      await query("UPDATE rooms SET status = 'waiting', phase_ends_at = NULL WHERE id = $1", [room.id]);
+      await this.addSystemMessage(room.id, 'Host cancelled the auto-start countdown.');
+      await this.broadcastState(code);
+    });
+  }
+
+  async appointCoHost({ roomCode, sessionId, targetSessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+      if (!this.isEffectiveHost(room, sessionId)) {
+        throw new Error('Only the main host can appoint or remove a co-host.');
+      }
+      if (targetSessionId === room.host_session_id) {
+        throw new Error('Main host cannot be appointed as co-host.');
+      }
+
+      if (!targetSessionId || targetSessionId === room.co_host_session_id) {
+        // Remove co-host
+        if (room.co_host_session_id) {
+          await query('UPDATE rooms SET co_host_session_id = NULL WHERE id = $1', [room.id]);
+          await query(
+            `UPDATE participants SET role = CASE WHEN team_code IS NOT NULL THEN 'owner' ELSE 'spectator' END
+             WHERE room_id = $1 AND session_id = $2`,
+            [room.id, room.co_host_session_id]
+          );
+          await this.addSystemMessage(room.id, 'Co-host role was removed by the host.');
+        }
+      } else {
+        const targetRes = await query(
+          'SELECT * FROM participants WHERE room_id = $1 AND session_id = $2',
+          [room.id, targetSessionId]
+        );
+        const target = targetRes.rows[0];
+        if (!target) throw new Error('Target participant not found.');
+
+        if (room.co_host_session_id) {
+          await query(
+            `UPDATE participants SET role = CASE WHEN team_code IS NOT NULL THEN 'owner' ELSE 'spectator' END
+             WHERE room_id = $1 AND session_id = $2`,
+            [room.id, room.co_host_session_id]
+          );
+        }
+        await query('UPDATE rooms SET co_host_session_id = $1 WHERE id = $2', [targetSessionId, room.id]);
+        await query("UPDATE participants SET role = 'co_host' WHERE id = $1", [target.id]);
+        await this.addSystemMessage(room.id, `${target.username} was appointed as Co-Host.`);
+      }
+
+      await this.broadcastState(code);
+    });
+  }
+
+  async kickParticipant({ roomCode, sessionId, targetSessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+      if (!this.isEffectiveHost(room, sessionId)) {
+        throw new Error('Only the main host can kick participants.');
+      }
+      if (targetSessionId === room.host_session_id || targetSessionId === sessionId) {
+        throw new Error('Cannot kick the host.');
+      }
+
+      const targetRes = await query(
+        'SELECT * FROM participants WHERE room_id = $1 AND session_id = $2',
+        [room.id, targetSessionId]
+      );
+      const target = targetRes.rows[0];
+      if (!target) throw new Error('Participant not found.');
+
+      await withTransaction(async (client) => {
+        if (target.team_code) {
+          await client.query(
+            'UPDATE room_teams SET owner_session_id = NULL WHERE room_id = $1 AND team_code = $2',
+            [room.id, target.team_code]
+          );
+        }
+        if (room.co_host_session_id === targetSessionId) {
+          await client.query('UPDATE rooms SET co_host_session_id = NULL WHERE id = $1', [room.id]);
+        }
+        await client.query('DELETE FROM participants WHERE id = $1', [target.id]);
+        await this.addSystemMessage(room.id, `${target.username} was kicked from the room by the host.`, client);
+      });
+
+      if (room.status === 'countdown') {
+        this.clearTimer(this.countdownTimers, code);
+        await query("UPDATE rooms SET status = 'waiting', phase_ends_at = NULL WHERE id = $1", [room.id]);
+      }
+
+      if (this.io) {
+        this.io.to(code).emit('participant:kicked', { sessionId: targetSessionId });
+      }
+      await this.broadcastState(code);
+    });
+  }
+
+  async updateSettings({ roomCode, sessionId, settings }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+      if (!this.isEffectiveHost(room, sessionId)) {
+        throw new Error('Only the main host can change room settings.');
+      }
+
+      const bidTimerSec = Math.min(60, Math.max(5, Number(settings.bidTimerSec ?? room.settings.bidTimerSec ?? 10)));
+      const minSquad = Math.min(25, Math.max(1, Number(settings.minSquad ?? room.settings.minSquad ?? 18)));
+      const maxSquad = Math.min(35, Math.max(minSquad, Number(settings.maxSquad ?? room.settings.maxSquad ?? 25)));
+      const lateJoin = typeof settings.lateJoin === 'boolean' ? settings.lateJoin : Boolean(room.settings.lateJoin);
+
+      // Validate that new limits do not invalidate existing squads or purses
+      const teamsRes = await query('SELECT * FROM room_teams WHERE room_id = $1', [room.id]);
+      const squadsRes = await query(
+        "SELECT team_code, COUNT(*)::int AS cnt FROM room_players WHERE room_id = $1 AND status = 'sold' GROUP BY team_code",
+        [room.id]
+      );
+      const counts = Object.fromEntries(squadsRes.rows.map((r) => [r.team_code, r.cnt]));
+
+      for (const t of teamsRes.rows) {
+        const cnt = counts[t.team_code] || 0;
+        if (cnt > maxSquad) {
+          throw new Error(`${TEAM_MAP[t.team_code].city} already has ${cnt} players, exceeding max squad ${maxSquad}.`);
+        }
+        const reserve = getRequiredReserve(cnt, minSquad);
+        if (t.remaining_purse < reserve) {
+          throw new Error(`${TEAM_MAP[t.team_code].city} cannot afford min squad ${minSquad} with remaining purse.`);
+        }
+      }
+
+      const newSettings = { bidTimerSec, minSquad, maxSquad, lateJoin };
+      await query('UPDATE rooms SET settings = $1 WHERE id = $2', [JSON.stringify(newSettings), room.id]);
+      await this.addSystemMessage(room.id, `Room settings updated (Timer: ${bidTimerSec}s, Squad: ${minSquad}-${maxSquad}, Late Join: ${lateJoin ? 'On' : 'Off'}).`);
+      await this.broadcastState(code);
+    });
+  }
+
+  async startAuction({ roomCode, sessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+      if (!this.isEffectiveHost(room, sessionId)) {
+        throw new Error('Only the main host can start the auction.');
+      }
+      if (room.status !== 'waiting' && room.status !== 'countdown') {
+        throw new Error('Auction has already started.');
+      }
+
+      const occupiedRes = await query(
+        'SELECT COUNT(*)::int AS cnt FROM room_teams WHERE room_id = $1 AND owner_session_id IS NOT NULL',
+        [room.id]
+      );
+      if (occupiedRes.rows[0].cnt < AUCTION_CONSTANTS.MIN_TEAMS_TO_START) {
+        throw new Error(`At least ${AUCTION_CONSTANTS.MIN_TEAMS_TO_START} occupied team(s) required to start the auction.`);
+      }
+
+      const playerCountRes = await query('SELECT COUNT(*)::int AS cnt FROM room_players WHERE room_id = $1', [room.id]);
+      if (playerCountRes.rows[0].cnt === 0) {
+        throw new Error('No players loaded in the database. Please seed the player sets first.');
+      }
+
+      this.clearTimer(this.countdownTimers, code);
+      await this._startAuctionInternal(room);
+    });
+  }
+
+  async _startAuctionInternal(room) {
+    await query("UPDATE rooms SET status = 'live' WHERE id = $1", [room.id]);
+    await this.addSystemMessage(room.id, 'Auction started! Good luck to all franchises.');
+    if (this.io) this.io.to(room.code).emit('auction:started');
+    await this._advanceToNextPlayer(room.code);
+  }
+
+  async _advanceToNextPlayer(roomCode) {
+    const room = await this.getRoomByCode(roomCode);
+    if (!room || room.status !== 'live') return;
+
+    // 1. Try next upcoming player
+    let nextRes = await query(`
+      SELECT rp.id AS room_player_id, p.*
+      FROM room_players rp
+      JOIN players p ON p.id = rp.player_id
+      WHERE rp.room_id = $1 AND rp.status = 'upcoming'
+      ORDER BY p.set_order ASC, p.player_order ASC
+      LIMIT 1
+    `, [room.id]);
+
+    let nextPhase = room.auction_phase;
+
+    if (nextRes.rows.length > 0) {
+      const p = nextRes.rows[0];
+      nextPhase = p.is_accelerated ? 'accelerated' : 'normal';
+    } else if (room.auction_phase === 'normal' || room.auction_phase === 'accelerated') {
+      // 2. Move to Unsold Round if any unsold players exist
+      const unsoldRes = await query(`
+        SELECT rp.id AS room_player_id, p.*
+        FROM room_players rp
+        JOIN players p ON p.id = rp.player_id
+        WHERE rp.room_id = $1 AND rp.status = 'unsold'
+        ORDER BY p.set_order ASC, p.player_order ASC
+      `, [room.id]);
+
+      if (unsoldRes.rows.length > 0) {
+        nextPhase = 'unsold';
+        await query("UPDATE room_players SET status = 'upcoming' WHERE room_id = $1 AND status = 'unsold'", [room.id]);
+        await this.addSystemMessage(room.id, 'Starting Unsold Players Round (3s accelerated timer)!');
+        nextRes = { rows: [unsoldRes.rows[0]] };
+      }
+    }
+
+    // 3. Check Minimum Squad Completion if still no upcoming players
+    if (nextRes.rows.length === 0) {
+      const minSquad = room.settings?.minSquad ?? AUCTION_CONSTANTS.DEFAULT_MIN_SQUAD;
+      const incompleteTeamsRes = await query(`
+        SELECT rt.team_code, COUNT(rp.id)::int AS cnt
+        FROM room_teams rt
+        LEFT JOIN room_players rp ON rp.room_id = rt.room_id AND rp.team_code = rt.team_code AND rp.status = 'sold'
+        WHERE rt.room_id = $1 AND rt.owner_session_id IS NOT NULL
+        GROUP BY rt.team_code
+        HAVING COUNT(rp.id) < $2
+      `, [room.id, minSquad]);
+
+      if (incompleteTeamsRes.rows.length > 0) {
+        const unsoldCheck = await query(
+          "SELECT COUNT(*)::int AS cnt FROM room_players WHERE room_id = $1 AND status = 'unsold'",
+          [room.id]
+        );
+        if (unsoldCheck.rows[0].cnt > 0) {
+          nextPhase = 'min_squad_completion';
+          await query("UPDATE room_players SET status = 'upcoming' WHERE room_id = $1 AND status = 'unsold'", [room.id]);
+          await this.addSystemMessage(
+            room.id,
+            `Minimum Squad Completion Phase: Only teams below ${minSquad} players may bid.`
+          );
+          nextRes = await query(`
+            SELECT rp.id AS room_player_id, p.*
+            FROM room_players rp
+            JOIN players p ON p.id = rp.player_id
+            WHERE rp.room_id = $1 AND rp.status = 'upcoming'
+            ORDER BY p.set_order ASC, p.player_order ASC
+            LIMIT 1
+          `, [room.id]);
+        }
+      }
+    }
+
+    if (nextRes.rows.length === 0) {
+      await this._finishToResults(room);
+      return;
+    }
+
+    const player = nextRes.rows[0];
+    const isAccel = nextPhase === 'accelerated' || nextPhase === 'unsold' || nextPhase === 'min_squad_completion' || player.is_accelerated;
+    const durationSec = isAccel
+      ? AUCTION_CONSTANTS.ACCELERATED_BID_TIMER_SEC
+      : (room.settings?.bidTimerSec ?? AUCTION_CONSTANTS.DEFAULT_BID_TIMER_SEC);
+
+    const endsAt = new Date(Date.now() + durationSec * 1000);
+
+    await withTransaction(async (client) => {
+      await client.query("UPDATE room_players SET status = 'active' WHERE room_id = $1 AND player_id = $2", [
+        room.id,
+        player.id
+      ]);
+      await client.query(
+        `UPDATE rooms SET
+          current_set = $1,
+          current_player_id = $2,
+          current_bid = 0,
+          highest_bidder_team_code = NULL,
+          auction_phase = $3,
+          phase_ends_at = $4
+         WHERE id = $5`,
+        [player.set_name, player.id, nextPhase, endsAt, room.id]
+      );
+    });
+
+    this._schedulePlayerResolution(roomCode, durationSec * 1000);
+    await this.broadcastState(roomCode);
+  }
+
+  _schedulePlayerResolution(roomCode, delayMs) {
+    this.clearTimer(this.auctionTimers, roomCode);
+    const timer = setTimeout(() => {
+      this.resolveCurrentPlayer(roomCode).catch((e) => console.error('Resolve player error:', e));
+    }, delayMs);
+    this.auctionTimers.set(roomCode, timer);
+  }
+
+  async placeBid({ roomCode, sessionId, bidAmount }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+
+      const pRes = await query(
+        'SELECT * FROM participants WHERE room_id = $1 AND session_id = $2',
+        [room.id, sessionId]
+      );
+      const participant = pRes.rows[0];
+      if (!participant || !participant.team_code) {
+        throw new Error('Only team owners can place bids.');
+      }
+
+      const teamRes = await query(
+        'SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2',
+        [room.id, participant.team_code]
+      );
+      const team = teamRes.rows[0];
+
+      const squadRes = await query(`
+        SELECT rp.*, p.is_overseas
+        FROM room_players rp
+        JOIN players p ON p.id = rp.player_id
+        WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'
+      `, [room.id, team.team_code]);
+
+      const playerRes = await query('SELECT * FROM players WHERE id = $1', [room.current_player_id]);
+      const currentPlayer = playerRes.rows[0];
+
+      const check = validateBid({
+        room,
+        team,
+        squadPlayers: squadRes.rows,
+        currentPlayer,
+        bidAmount: Number(bidAmount)
+      });
+
+      if (!check.valid) {
+        throw new Error(check.reason);
+      }
+
+      const isAccel = room.auction_phase !== 'normal' || currentPlayer.is_accelerated;
+      const durationSec = isAccel
+        ? AUCTION_CONSTANTS.ACCELERATED_BID_TIMER_SEC
+        : (room.settings?.bidTimerSec ?? AUCTION_CONSTANTS.DEFAULT_BID_TIMER_SEC);
+      const endsAt = new Date(Date.now() + durationSec * 1000);
+
+      await query(
+        `UPDATE rooms SET current_bid = $1, highest_bidder_team_code = $2, phase_ends_at = $3 WHERE id = $4`,
+        [Number(bidAmount), team.team_code, endsAt, room.id]
+      );
+
+      this._schedulePlayerResolution(code, durationSec * 1000);
+
+      if (this.io) {
+        this.io.to(code).emit('auction:bid', {
+          teamCode: team.team_code,
+          amount: Number(bidAmount),
+          playerId: currentPlayer.id
+        });
+      }
+      await this.broadcastState(code);
+    });
+  }
+
+  async resolveCurrentPlayer(roomCode) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room || room.status !== 'live' || !room.current_player_id) return;
+
+      const playerRes = await query('SELECT * FROM players WHERE id = $1', [room.current_player_id]);
+      const player = playerRes.rows[0];
+      if (!player) return;
+
+      if (room.highest_bidder_team_code && room.current_bid > 0) {
+        const winnerCode = room.highest_bidder_team_code;
+        const price = room.current_bid;
+
+        await withTransaction(async (client) => {
+          await client.query(
+            `UPDATE room_players SET status = 'sold', team_code = $1, sold_price = $2, sold_at = NOW()
+             WHERE room_id = $3 AND player_id = $4`,
+            [winnerCode, price, room.id, player.id]
+          );
+          await client.query(
+            `UPDATE room_teams SET remaining_purse = remaining_purse - $1, spent_purse = spent_purse + $1
+             WHERE room_id = $2 AND team_code = $3`,
+            [price, room.id, winnerCode]
+          );
+          await this.addSystemMessage(
+            room.id,
+            `${TEAM_MAP[winnerCode].city} bought ${player.name} for ${formatLakhs(price)}.`,
+            client
+          );
+        });
+
+        if (this.io) {
+          this.io.to(code).emit('player:sold', { player, teamCode: winnerCode, price });
+        }
+      } else {
+        await withTransaction(async (client) => {
+          await client.query(
+            `UPDATE room_players SET status = 'unsold' WHERE room_id = $1 AND player_id = $2`,
+            [room.id, player.id]
+          );
+          await this.addSystemMessage(room.id, `${player.name} went UNSOLD.`, client);
+        });
+
+        if (this.io) {
+          this.io.to(code).emit('player:unsold', { player });
+        }
+      }
+
+      await query(
+        'UPDATE rooms SET current_player_id = NULL, current_bid = 0, highest_bidder_team_code = NULL, phase_ends_at = NULL WHERE id = $1',
+        [room.id]
+      );
+      await this.broadcastState(code);
+
+      // Brief 2-second pause before presenting the next player
+      const nextTimer = setTimeout(() => {
+        this.withRoomLock(code, async () => {
+          await this._advanceToNextPlayer(code);
+        }).catch((e) => console.error('Next player error:', e));
+      }, 2000);
+      this.auctionTimers.set(code, nextTimer);
+    });
+  }
+
+  async pauseAuction({ roomCode, sessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room || room.status !== 'live') return;
+      if (!this.isHostOrCoHost(room, sessionId)) {
+        throw new Error('Only host or co-host can pause the auction.');
+      }
+
+      this.clearTimer(this.auctionTimers, code);
+      const remaining = room.phase_ends_at ? Math.max(1000, new Date(room.phase_ends_at).getTime() - Date.now()) : 5000;
+      this.pausedRemainingMs.set(code, remaining);
+
+      await query("UPDATE rooms SET status = 'paused', phase_ends_at = NULL WHERE id = $1", [room.id]);
+      await this.addSystemMessage(room.id, 'Auction paused by host.');
+      await this.broadcastState(code);
+    });
+  }
+
+  async resumeAuction({ roomCode, sessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room || room.status !== 'paused') return;
+      if (!this.isHostOrCoHost(room, sessionId)) {
+        throw new Error('Only host or co-host can resume the auction.');
+      }
+
+      const remaining = this.pausedRemainingMs.get(code) || 5000;
+      this.pausedRemainingMs.delete(code);
+
+      if (room.current_player_id) {
+        const endsAt = new Date(Date.now() + remaining);
+        await query("UPDATE rooms SET status = 'live', phase_ends_at = $1 WHERE id = $2", [endsAt, room.id]);
+        this._schedulePlayerResolution(code, remaining);
+      } else {
+        await query("UPDATE rooms SET status = 'live' WHERE id = $1", [room.id]);
+        await this._advanceToNextPlayer(code);
+      }
+
+      await this.addSystemMessage(room.id, 'Auction resumed.');
+      await this.broadcastState(code);
+    });
+  }
+
+  async endAuction({ roomCode, sessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+      if (!this.isEffectiveHost(room, sessionId)) {
+        throw new Error('Only the main host can end the auction.');
+      }
+      await this._finishToResults(room);
+    });
+  }
+
+  async _finishToResults(room) {
+    this.clearAllTimers(room.code);
+    const cleanupAt = new Date(Date.now() + AUCTION_CONSTANTS.RESULTS_RETENTION_MS);
+    await query(
+      `UPDATE rooms SET
+        status = 'results',
+        current_player_id = NULL,
+        current_bid = 0,
+        highest_bidder_team_code = NULL,
+        phase_ends_at = NULL,
+        cleanup_at = $1
+       WHERE id = $2`,
+      [cleanupAt, room.id]
+    );
+    await this.addSystemMessage(room.id, 'Auction ended! Results will remain available for 10 minutes.');
+
+    const timer = setTimeout(() => {
+      this.deleteRoom(room.code).catch((e) => console.error('Results cleanup error:', e));
+    }, AUCTION_CONSTANTS.RESULTS_RETENTION_MS);
+    this.cleanupTimers.set(room.code, timer);
+
+    if (this.io) this.io.to(room.code).emit('auction:ended');
+    await this.broadcastState(room.code);
+  }
+
+  async restartBid({ roomCode, sessionId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+      if (!this.isEffectiveHost(room, sessionId)) {
+        throw new Error('Only the main host can restart bidding.');
+      }
+      if ((room.status !== 'live' && room.status !== 'paused') || !room.current_player_id) {
+        throw new Error('No active player bidding to restart.');
+      }
+
+      const playerRes = await query('SELECT * FROM players WHERE id = $1', [room.current_player_id]);
+      const currentPlayer = playerRes.rows[0];
+      if (!currentPlayer) throw new Error('Active player not found.');
+
+      const isAccel = room.auction_phase !== 'normal' || currentPlayer.is_accelerated;
+      const durationSec = isAccel
+        ? AUCTION_CONSTANTS.ACCELERATED_BID_TIMER_SEC
+        : (room.settings?.bidTimerSec ?? AUCTION_CONSTANTS.DEFAULT_BID_TIMER_SEC);
+
+      if (room.status === 'live') {
+        const endsAt = new Date(Date.now() + durationSec * 1000);
+        await query(
+          `UPDATE rooms SET current_bid = 0, highest_bidder_team_code = NULL, phase_ends_at = $1 WHERE id = $2`,
+          [endsAt, room.id]
+        );
+        this._schedulePlayerResolution(code, durationSec * 1000);
+      } else {
+        this.pausedRemainingMs.set(code, durationSec * 1000);
+        await query(
+          `UPDATE rooms SET current_bid = 0, highest_bidder_team_code = NULL, phase_ends_at = NULL WHERE id = $1`,
+          [room.id]
+        );
+      }
+
+      await this.addSystemMessage(room.id, `Host restarted bidding for ${currentPlayer.name} from base price.`);
+      if (this.io) this.io.to(code).emit('auction:bidRestarted', { playerId: currentPlayer.id });
+      await this.broadcastState(code);
+    });
+  }
+
+  async toggleTradeAvailability({ roomCode, sessionId, playerId }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room || room.status === 'results') throw new Error('Trading is not active.');
+
+      const pRes = await query('SELECT * FROM participants WHERE room_id = $1 AND session_id = $2', [room.id, sessionId]);
+      const participant = pRes.rows[0];
+      if (!participant?.team_code) throw new Error('Only team owners can update trade availability.');
+
+      const rpRes = await query(
+        `SELECT rp.*, p.name FROM room_players rp JOIN players p ON p.id = rp.player_id
+         WHERE rp.room_id = $1 AND rp.player_id = $2 AND rp.team_code = $3 AND rp.status = 'sold'`,
+        [room.id, playerId, participant.team_code]
+      );
+      const rp = rpRes.rows[0];
+      if (!rp) throw new Error('Player does not belong to your squad.');
+
+      const nextVal = !rp.available_for_trade;
+      await query('UPDATE room_players SET available_for_trade = $1 WHERE id = $2', [nextVal, rp.id]);
+      await this.addSystemMessage(
+        room.id,
+        `${rp.name} is ${nextVal ? 'now available for trade' : 'no longer available for trade'}.`
+      );
+      await this.broadcastState(code);
+    });
+  }
+
+  async proposeTrade({ roomCode, sessionId, targetTeam, offerPlayerIds = [], offerCash = 0, requestPlayerIds = [], requestCash = 0, parentTradeId = null }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+
+      const pRes = await query('SELECT * FROM participants WHERE room_id = $1 AND session_id = $2', [room.id, sessionId]);
+      const participant = pRes.rows[0];
+      if (!participant?.team_code) throw new Error('Only team owners can propose trades.');
+
+      const proposerCode = participant.team_code;
+      const [proposerTeamRes, targetTeamRes, proposerSquadRes, targetSquadRes] = await Promise.all([
+        query('SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2', [room.id, proposerCode]),
+        query('SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2', [room.id, targetTeam]),
+        query("SELECT rp.*, p.is_overseas FROM room_players rp JOIN players p ON p.id = rp.player_id WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'", [room.id, proposerCode]),
+        query("SELECT rp.*, p.is_overseas FROM room_players rp JOIN players p ON p.id = rp.player_id WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'", [room.id, targetTeam])
+      ]);
+
+      const check = validateTrade({
+        room,
+        proposerTeam: proposerTeamRes.rows[0],
+        targetTeam: targetTeamRes.rows[0],
+        proposerSquad: proposerSquadRes.rows,
+        targetSquad: targetSquadRes.rows,
+        offerPlayerIds: offerPlayerIds.map(Number),
+        offerCash: Number(offerCash || 0),
+        requestPlayerIds: requestPlayerIds.map(Number),
+        requestCash: Number(requestCash || 0)
+      });
+
+      if (!check.valid) throw new Error(check.reason);
+
+      await withTransaction(async (client) => {
+        if (parentTradeId) {
+          await client.query(
+            "UPDATE trades SET status = 'countered', resolved_at = NOW() WHERE id = $1 AND room_id = $2",
+            [parentTradeId, room.id]
+          );
+        }
+        await client.query(
+          `INSERT INTO trades (room_id, proposer_team, target_team, status, offer_player_ids, offer_cash, request_player_ids, request_cash, parent_trade_id)
+           VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8)`,
+          [room.id, proposerCode, targetTeam, offerPlayerIds.map(Number), Number(offerCash || 0), requestPlayerIds.map(Number), Number(requestCash || 0), parentTradeId]
+        );
+        await this.addSystemMessage(
+          room.id,
+          `${TEAM_MAP[proposerCode].city} proposed a trade to ${TEAM_MAP[targetTeam].city}.`,
+          client
+        );
+      });
+
+      await this.broadcastState(code);
+    });
+  }
+
+  async respondTrade({ roomCode, sessionId, tradeId, action }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+
+      const pRes = await query('SELECT * FROM participants WHERE room_id = $1 AND session_id = $2', [room.id, sessionId]);
+      const participant = pRes.rows[0];
+      if (!participant?.team_code) throw new Error('Only team owners can respond to trades.');
+
+      const tradeRes = await query('SELECT * FROM trades WHERE id = $1 AND room_id = $2', [tradeId, room.id]);
+      const trade = tradeRes.rows[0];
+      if (!trade || trade.status !== 'pending') throw new Error('Trade is no longer pending.');
+
+      if (action === 'cancel') {
+        if (participant.team_code !== trade.proposer_team) {
+          throw new Error('Only the proposing team can cancel this trade.');
+        }
+        await query("UPDATE trades SET status = 'cancelled', resolved_at = NOW() WHERE id = $1", [trade.id]);
+        await this.addSystemMessage(room.id, `${TEAM_MAP[trade.proposer_team].city} cancelled their trade offer.`);
+        await this.broadcastState(code);
+        return;
+      }
+
+      if (participant.team_code !== trade.target_team) {
+        throw new Error('Only the receiving team owner can accept or reject this trade.');
+      }
+
+      if (action === 'reject') {
+        await query("UPDATE trades SET status = 'rejected', resolved_at = NOW() WHERE id = $1", [trade.id]);
+        await this.addSystemMessage(
+          room.id,
+          `${TEAM_MAP[trade.target_team].city} rejected the trade from ${TEAM_MAP[trade.proposer_team].city}.`
+        );
+        await this.broadcastState(code);
+        return;
+      }
+
+      if (action === 'accept') {
+        const [proposerTeamRes, targetTeamRes, proposerSquadRes, targetSquadRes] = await Promise.all([
+          query('SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2', [room.id, trade.proposer_team]),
+          query('SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2', [room.id, trade.target_team]),
+          query("SELECT rp.*, p.is_overseas FROM room_players rp JOIN players p ON p.id = rp.player_id WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'", [room.id, trade.proposer_team]),
+          query("SELECT rp.*, p.is_overseas FROM room_players rp JOIN players p ON p.id = rp.player_id WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'", [room.id, trade.target_team])
+        ]);
+
+        const check = validateTrade({
+          room,
+          proposerTeam: proposerTeamRes.rows[0],
+          targetTeam: targetTeamRes.rows[0],
+          proposerSquad: proposerSquadRes.rows,
+          targetSquad: targetSquadRes.rows,
+          offerPlayerIds: trade.offer_player_ids,
+          offerCash: trade.offer_cash,
+          requestPlayerIds: trade.request_player_ids,
+          requestCash: trade.request_cash
+        });
+
+        if (!check.valid) throw new Error(check.reason);
+
+        await withTransaction(async (client) => {
+          // Swap players
+          if (trade.offer_player_ids.length > 0) {
+            await client.query(
+              `UPDATE room_players SET team_code = $1, available_for_trade = FALSE
+               WHERE room_id = $2 AND player_id = ANY($3::int[])`,
+              [trade.target_team, room.id, trade.offer_player_ids]
+            );
+          }
+          if (trade.request_player_ids.length > 0) {
+            await client.query(
+              `UPDATE room_players SET team_code = $1, available_for_trade = FALSE
+               WHERE room_id = $2 AND player_id = ANY($3::int[])`,
+              [trade.proposer_team, room.id, trade.request_player_ids]
+            );
+          }
+
+          // Update purses atomically
+          const proposerNetDelta = trade.request_cash - trade.offer_cash;
+          const targetNetDelta = trade.offer_cash - trade.request_cash;
+
+          await client.query(
+            `UPDATE room_teams SET remaining_purse = remaining_purse + $1, spent_purse = spent_purse - $1
+             WHERE room_id = $2 AND team_code = $3`,
+            [proposerNetDelta, room.id, trade.proposer_team]
+          );
+          await client.query(
+            `UPDATE room_teams SET remaining_purse = remaining_purse + $1, spent_purse = spent_purse - $1
+             WHERE room_id = $2 AND team_code = $3`,
+            [targetNetDelta, room.id, trade.target_team]
+          );
+
+          await client.query("UPDATE trades SET status = 'accepted', resolved_at = NOW() WHERE id = $1", [trade.id]);
+
+          // Cancel other pending trades involving any of the swapped players
+          const allSwappedIds = [...trade.offer_player_ids, ...trade.request_player_ids];
+          await client.query(
+            `UPDATE trades SET status = 'cancelled', resolved_at = NOW()
+             WHERE room_id = $1 AND status = 'pending' AND id != $2
+             AND (offer_player_ids && $3::int[] OR request_player_ids && $3::int[])`,
+            [room.id, trade.id, allSwappedIds]
+          );
+
+          await this.addSystemMessage(
+            room.id,
+            `Trade between ${TEAM_MAP[trade.proposer_team].city} and ${TEAM_MAP[trade.target_team].city} completed!`,
+            client
+          );
+        });
+
+        await this.broadcastState(code);
+      }
+    });
+  }
+
+  async sendChatMessage({ roomCode, sessionId, message }) {
+    const code = roomCode.toUpperCase();
+    const cleanMsg = (message || '').trim().slice(0, 400);
+    if (!cleanMsg) return;
+
+    const room = await this.getRoomByCode(code);
+    if (!room) return;
+
+    const pRes = await query('SELECT * FROM participants WHERE room_id = $1 AND session_id = $2', [room.id, sessionId]);
+    const p = pRes.rows[0];
+    if (!p) return;
+
+    const res = await query(
+      `INSERT INTO chat_messages (room_id, sender_session_id, sender_name, team_code, is_system, message)
+       VALUES ($1, $2, $3, $4, FALSE, $5) RETURNING *`,
+      [room.id, sessionId, p.username, p.team_code, cleanMsg]
+    );
+
+    if (this.io) {
+      this.io.to(code).emit('chat:message', res.rows[0]);
+    }
+  }
+
+  /**
+   * Re-schedules active auction, countdown, and cleanup timers from PostgreSQL
+   * after a server restart so live rooms recover seamlessly.
+   */
+  async recoverActiveTimers() {
+    const res = await query(
+      "SELECT * FROM rooms WHERE status IN ('countdown', 'live', 'results') OR cleanup_at IS NOT NULL"
+    );
+
+    const now = Date.now();
+    for (const room of res.rows) {
+      if (room.cleanup_at) {
+        const delay = Math.max(500, new Date(room.cleanup_at).getTime() - now);
+        const timer = setTimeout(() => {
+          this.deleteRoom(room.code).catch((e) => console.error('Recovered cleanup error:', e));
+        }, delay);
+        this.cleanupTimers.set(room.code, timer);
+      }
+
+      if (room.status === 'countdown' && room.phase_ends_at) {
+        const delay = Math.max(500, new Date(room.phase_ends_at).getTime() - now);
+        const timer = setTimeout(() => {
+          this.withRoomLock(room.code, async () => {
+            const latest = await this.getRoomByCode(room.code);
+            if (latest && latest.status === 'countdown') {
+              await this._startAuctionInternal(latest);
+            }
+          }).catch((e) => console.error('Recovered countdown error:', e));
+        }, delay);
+        this.countdownTimers.set(room.code, timer);
+      } else if (room.status === 'live') {
+        if (room.current_player_id && room.phase_ends_at) {
+          const delay = Math.max(500, new Date(room.phase_ends_at).getTime() - now);
+          this._schedulePlayerResolution(room.code, delay);
+        } else if (!room.current_player_id) {
+          const timer = setTimeout(() => {
+            this.withRoomLock(room.code, async () => {
+              await this._advanceToNextPlayer(room.code);
+            }).catch((e) => console.error('Recovered advance error:', e));
+          }, 1000);
+          this.auctionTimers.set(room.code, timer);
+        }
+      }
+    }
+    if (res.rows.length > 0) {
+      console.log(`Recovered timers for ${res.rows.length} active room(s).`);
+    }
+  }
+}
+
+export const roomManager = new RoomManager();

@@ -1,0 +1,730 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Copy, Check, Settings, Play, Pause, Square, Gavel,
+  Users, ArrowLeftRight, MessageSquare, ShieldAlert, XCircle, Layers, Share2, RotateCcw
+} from 'lucide-react';
+import { useSocket } from '../context/SocketContext.jsx';
+import { useSound } from '../context/SoundContext.jsx';
+import { formatLakhs, getBidIncrement } from '../utils/formatters.js';
+import { TEAM_MAP } from '../constants/teams.js';
+import PlayerCard, { BidDock } from '../components/PlayerCard.jsx';
+import SquadView from '../components/SquadView.jsx';
+import TradeBoard from '../components/TradeBoard.jsx';
+import ChatFeed from '../components/ChatFeed.jsx';
+import ParticipantsPanel from '../components/ParticipantsPanel.jsx';
+import RoomSettingsModal from '../components/RoomSettingsModal.jsx';
+import ResultsView from '../components/ResultsView.jsx';
+import PlayersModal from '../components/PlayersModal.jsx';
+import PurseOverviewModal from '../components/PurseOverviewModal.jsx';
+
+export default function RoomPage({ roomCode, onLeaveRoom }) {
+  const { socket, connected, sessionId, username, setUsername, setActiveRoomCode, emitAsync } = useSocket();
+  const { play } = useSound();
+
+  const [state, setState] = useState(null);
+  const [nameDraft, setNameDraft] = useState(username || '');
+  const [needsName, setNeedsName] = useState(!username);
+  const [activeTab, setActiveTab] = useState('auction'); // auction | squads | trades | sets | chat | participants
+  const [mobileSubTab, setMobileSubTab] = useState('chat'); // chat | squads | trades | participants
+  const [showSettings, setShowSettings] = useState(false);
+  const [showPlayersModal, setShowPlayersModal] = useState(false);
+  const [showPurseModal, setShowPurseModal] = useState(false);
+  const [recentBids, setRecentBids] = useState([]);
+  const [copied, setCopied] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [banner, setBanner] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const lastTickRef = useRef(-1);
+
+  useEffect(() => {
+    if (!socket || !connected || needsName || !username) return;
+    setActiveRoomCode(roomCode);
+
+    emitAsync('room:join', { roomCode, sessionId, username })
+      .then((initialState) => {
+        if (initialState) setState(initialState);
+      })
+      .catch((err) => {
+        setErrorMsg(err.message);
+      });
+  }, [socket, connected, roomCode, sessionId, username, needsName]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const onState = (newState) => {
+      setState((prev) => {
+        if (prev?.room?.current_player_id !== newState?.room?.current_player_id) {
+          setRecentBids([]);
+        }
+        return newState;
+      });
+    };
+    const onChat = (msg) => {
+      setState((prev) => (prev ? { ...prev, chatMessages: [...prev.chatMessages, msg] } : prev));
+    };
+    const onBid = ({ teamCode, amount }) => {
+      play('bid');
+      if (navigator.vibrate) navigator.vibrate(15);
+      setRecentBids((prev) => [...prev.slice(-2), { teamCode, amount }]);
+    };
+    const onSold = ({ player, teamCode, price }) => {
+      play('sold');
+      if (navigator.vibrate) navigator.vibrate([25, 40, 25]);
+      setRecentBids([]);
+      setBanner({
+        type: 'sold',
+        text: `SOLD! ${player.name} to ${TEAM_MAP[teamCode]?.city} for ${formatLakhs(price)}`
+      });
+      setTimeout(() => setBanner(null), 2200);
+    };
+    const onUnsold = ({ player }) => {
+      play('unsold');
+      setRecentBids([]);
+      setBanner({ type: 'unsold', text: `UNSOLD — ${player.name}` });
+      setTimeout(() => setBanner(null), 2200);
+    };
+    const onStarted = () => play('start');
+    const onEnded = () => play('end');
+    const onBidRestarted = () => setRecentBids([]);
+    const onKicked = ({ sessionId: kickedId }) => {
+      if (kickedId === sessionId) {
+        setActiveRoomCode('');
+        alert('You have been kicked from the room by the host.');
+        onLeaveRoom();
+      }
+    };
+    const onDeleted = ({ message }) => {
+      setActiveRoomCode('');
+      alert(message || 'Room has been closed.');
+      onLeaveRoom();
+    };
+
+    socket.on('room:state', onState);
+    socket.on('chat:message', onChat);
+    socket.on('auction:bid', onBid);
+    socket.on('player:sold', onSold);
+    socket.on('player:unsold', onUnsold);
+    socket.on('auction:started', onStarted);
+    socket.on('auction:ended', onEnded);
+    socket.on('auction:bidRestarted', onBidRestarted);
+    socket.on('participant:kicked', onKicked);
+    socket.on('room:deleted', onDeleted);
+
+    return () => {
+      socket.off('room:state', onState);
+      socket.off('chat:message', onChat);
+      socket.off('auction:bid', onBid);
+      socket.off('player:sold', onSold);
+      socket.off('player:unsold', onUnsold);
+      socket.off('auction:started', onStarted);
+      socket.off('auction:ended', onEnded);
+      socket.off('auction:bidRestarted', onBidRestarted);
+      socket.off('participant:kicked', onKicked);
+      socket.off('room:deleted', onDeleted);
+    };
+  }, [socket, sessionId, play]);
+
+  useEffect(() => {
+    const endsAt = state?.room?.phase_ends_at;
+    if (!endsAt) {
+      setSecondsLeft(0);
+      lastTickRef.current = -1;
+      return;
+    }
+
+    const update = () => {
+      const diff = Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / 1000));
+      setSecondsLeft(diff);
+      if (diff > 0 && diff <= 3 && diff !== lastTickRef.current && state?.room?.status === 'live') {
+        lastTickRef.current = diff;
+        play('tick');
+      }
+    };
+
+    update();
+    const id = setInterval(update, 150);
+    return () => clearInterval(id);
+  }, [state?.room?.phase_ends_at, state?.room?.status, play]);
+
+  const inviteUrl = `${window.location.origin}/?room=${roomCode}`;
+
+  const copyInvite = () => {
+    navigator.clipboard.writeText(inviteUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const shareInvite = async () => {
+    const shareText = `Join my IPL Auction Arena room #${roomCode}: ${inviteUrl}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `IPL Auction Arena #${roomCode}`, text: shareText, url: inviteUrl });
+        return;
+      } catch {
+        // user cancelled native share, fallback below
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleAction = async (event, payload = {}) => {
+    setErrorMsg('');
+    try {
+      await emitAsync(event, payload);
+    } catch (err) {
+      setErrorMsg(err.message);
+      setTimeout(() => setErrorMsg(''), 4000);
+    }
+  };
+
+  if (needsName) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-16">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!nameDraft.trim()) return;
+            setUsername(nameDraft.trim());
+            setNeedsName(false);
+          }}
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] p-6 space-y-4 shadow-xl"
+        >
+          <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
+            Join Room #{roomCode}
+          </h2>
+          <p className="text-xs text-slate-500">
+            Enter a display name to join this auction room.
+          </p>
+          <input
+            type="text"
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            placeholder="Your username"
+            maxLength={24}
+            required
+            autoFocus
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#060B16] px-3.5 py-2.5 text-sm"
+          />
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-sm"
+          >
+            Enter Room
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  if (!state) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-3">
+        {errorMsg ? (
+          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-sm">
+            {errorMsg}
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500 animate-pulse">Connecting to Room #{roomCode}...</p>
+        )}
+      </div>
+    );
+  }
+
+  const { room, teams, participants, currentPlayer, sets, roomPlayers, trades, chatMessages } = state;
+  const me = participants.find((p) => p.session_id === sessionId);
+  const myTeamCode = me?.team_code || null;
+  const myTeam = teams.find((t) => t.team_code === myTeamCode);
+  const isSpectator = !myTeamCode;
+
+  const isEffectiveHost = room.host_session_id === sessionId || room.temp_host_session_id === sessionId;
+  const isHostOrCoHost = isEffectiveHost || room.co_host_session_id === sessionId;
+  const occupiedCount = teams.filter((t) => t.owner_session_id).length;
+  const onlineCount = participants.filter((p) => p.is_online).length;
+  const pendingTradesForMe = trades.filter((tr) => tr.status === 'pending' && tr.target_team === myTeamCode).length;
+
+  if (room.status === 'results') {
+    return (
+      <div className="max-w-6xl mx-auto px-3 sm:px-5 py-6">
+        <ResultsView teams={teams} cleanupAt={room.cleanup_at} />
+      </div>
+    );
+  }
+
+  const isLiveOrPaused = room.status === 'live' || room.status === 'paused';
+  const nextBid = room.nextBidAmount || 0;
+  const increment = currentPlayer ? getBidIncrement(currentPlayer.base_price) : 0;
+  const isHighestBidder = room.highest_bidder_team_code === myTeamCode;
+  const isAccel = room.auction_phase !== 'normal' || currentPlayer?.is_accelerated;
+  const totalDurationSec = isAccel ? 3 : (room.settings?.bidTimerSec ?? 10);
+
+  const dockProps = {
+    player: currentPlayer,
+    highestBidderTeamCode: room.highest_bidder_team_code,
+    isPaused: room.status === 'paused',
+    auctionPhase: room.auction_phase,
+    settings: room.settings,
+    isSpectator,
+    myTeam,
+    nextBid,
+    increment,
+    isHighestBidder,
+    canBid: room.status === 'live' && Boolean(currentPlayer),
+    onBid: () => handleAction('auction:bid', { bidAmount: nextBid }),
+    onOpenPlayersModal: () => setShowPlayersModal(true),
+    onOpenPurseModal: () => setShowPurseModal(true),
+    onOpenSquads: () => {
+      setActiveTab('squads');
+      setMobileSubTab('squads');
+    },
+    lateJoinEnabled: room.settings?.lateJoin !== false,
+    occupiedCount
+  };
+
+  return (
+    <div
+      className={`max-w-6xl mx-auto px-2.5 sm:px-5 animate-enter ${
+        isLiveOrPaused
+          ? 'h-[calc(100dvh-3rem)] lg:h-auto flex flex-col pt-2 lg:py-4 gap-2 lg:gap-3'
+          : 'py-3 sm:py-4 space-y-3'
+      }`}
+    >
+      {/* Single Slim Room Action Bar */}
+      <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-slate-800/80">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span className="font-mono font-semibold text-xs text-cyan-400 shrink-0">
+            #{room.code}
+          </span>
+          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+            {onlineCount}/{participants.length}
+          </span>
+          <button
+            onClick={copyInvite}
+            className="touch-manipulation inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] text-slate-600 dark:text-slate-300 transition shrink-0"
+            title="Copy invite link"
+          >
+            {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+            <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
+          </button>
+          <button
+            onClick={shareInvite}
+            className="touch-manipulation inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition shrink-0"
+            title="Share via WhatsApp / Mobile"
+          >
+            <Share2 className="w-3 h-3" />
+            <span className="hidden sm:inline">Share</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isEffectiveHost && (
+            <button
+              onClick={() => setShowSettings(true)}
+              className="touch-manipulation inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] text-slate-600 dark:text-slate-300 transition"
+              title="Room Settings"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Settings</span>
+            </button>
+          )}
+
+          {isEffectiveHost && (room.status === 'waiting' || room.status === 'countdown') && (
+            <button
+              onClick={() => handleAction('auction:start')}
+              disabled={occupiedCount < 1}
+              className="touch-manipulation inline-flex items-center gap-1 text-xs font-semibold px-3 py-1 rounded-md bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 transition"
+            >
+              <Play className="w-3 h-3" /> Start ({occupiedCount}/10)
+            </button>
+          )}
+
+          {isHostOrCoHost && room.status === 'live' && (
+            <button
+              onClick={() => handleAction('auction:pause')}
+              className="touch-manipulation inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md bg-cyan-500/15 text-cyan-400 hover:bg-cyan-500/25 transition"
+            >
+              <Pause className="w-3 h-3" /> Pause
+            </button>
+          )}
+
+          {isHostOrCoHost && room.status === 'paused' && (
+            <button
+              onClick={() => handleAction('auction:resume')}
+              className="touch-manipulation inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition"
+            >
+              <Play className="w-3 h-3" /> Resume
+            </button>
+          )}
+
+          {isEffectiveHost && isLiveOrPaused && currentPlayer && (
+            <button
+              onClick={() => handleAction('auction:restartBid')}
+              className="touch-manipulation inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0D1526] text-slate-700 dark:text-slate-200 hover:border-cyan-400/60 transition"
+              title="Restart bidding for current player from base price"
+            >
+              <RotateCcw className="w-3 h-3 text-cyan-400" />
+              <span className="hidden sm:inline">Restart Bid</span>
+            </button>
+          )}
+
+          {isEffectiveHost && isLiveOrPaused && (
+            <button
+              onClick={() => {
+                if (confirm('End the auction and move to final results?')) {
+                  handleAction('auction:end');
+                }
+              }}
+              className="touch-manipulation inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 transition"
+            >
+              <Square className="w-3 h-3" /> End
+            </button>
+          )}
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div className="shrink-0 p-2 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-400 text-xs font-medium flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {room.status === 'countdown' && (
+        <div className="rounded-xl border border-cyan-500/35 bg-cyan-500/10 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-display font-bold text-base text-cyan-400">
+              All 10 teams occupied — starting in {secondsLeft}s
+            </div>
+            <p className="text-xs text-slate-400">Get ready for the opening set.</p>
+          </div>
+          {isEffectiveHost && (
+            <button
+              onClick={() => handleAction('auction:cancelCountdown')}
+              className="px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
+            >
+              <XCircle className="w-3.5 h-3.5" /> Cancel
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Desktop Top Underline Tabs (or Lobby Tabs on Mobile) */}
+      <div className={`${isLiveOrPaused ? 'hidden lg:flex' : 'flex'} shrink-0 items-center gap-5 border-b border-slate-200 dark:border-slate-800/80 overflow-x-auto text-xs font-medium`}>
+        {[
+          { id: 'auction', label: isLiveOrPaused ? 'Live Auction' : 'Teams', icon: Gavel },
+          { id: 'squads', label: 'Squads', icon: Users },
+          { id: 'trades', label: `Trades${pendingTradesForMe ? ` (${pendingTradesForMe})` : ''}`, icon: ArrowLeftRight },
+          { id: 'sets', label: 'Sets', icon: Layers },
+          { id: 'chat', label: 'Chat', icon: MessageSquare, mobileOnly: true },
+          { id: 'participants', label: `Users (${participants.length})`, icon: Users }
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`${tab.mobileOnly ? 'lg:hidden' : ''} touch-manipulation pb-2.5 border-b-2 shrink-0 flex items-center gap-1.5 transition ${
+                active
+                  ? 'border-cyan-400 text-slate-900 dark:text-white font-semibold'
+                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Content Workspace */}
+      <div className={`grid grid-cols-1 lg:grid-cols-12 gap-4 items-start ${isLiveOrPaused ? 'flex-1 min-h-0 flex flex-col lg:grid' : ''}`}>
+        <div className={`lg:col-span-8 ${isLiveOrPaused ? 'flex-1 min-h-0 w-full flex flex-col gap-2 lg:block lg:space-y-3' : 'space-y-3'}`}>
+          {activeTab === 'auction' && (
+            <>
+              {/* LOBBY TEAM SELECTION */}
+              {(room.status === 'waiting' || room.status === 'countdown') && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
+                        Choose your franchise ({occupiedCount}/10)
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Starting purse ₹120 Cr · Claim at least 1 team to start.
+                      </p>
+                    </div>
+                    {myTeamCode && (
+                      <button
+                        onClick={() => handleAction('team:leave')}
+                        className="text-xs font-medium px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        Release {TEAM_MAP[myTeamCode]?.city}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    {teams.map((t) => {
+                      const isMine = t.team_code === myTeamCode;
+                      const isOccupied = Boolean(t.owner_session_id);
+                      return (
+                        <button
+                          key={t.team_code}
+                          onClick={() => !isOccupied && handleAction('team:select', { teamCode: t.team_code })}
+                          disabled={isOccupied && !isMine}
+                          className={`touch-manipulation p-3 rounded-xl border text-left transition flex flex-col justify-between min-h-[86px] ${
+                            isMine
+                              ? 'border-transparent ring-2 ring-cyan-400 shadow-sm'
+                              : isOccupied
+                              ? 'opacity-55 border-slate-200 dark:border-slate-800/70 bg-slate-100 dark:bg-[#080F1D] cursor-not-allowed'
+                              : 'border-slate-200 dark:border-slate-800/90 hover:border-cyan-400/60 bg-white dark:bg-[#0D1526]'
+                          }`}
+                          style={isMine ? { backgroundColor: t.color, color: t.textColor } : undefined}
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full"
+                              style={{ backgroundColor: t.color }}
+                            />
+                            <span className="text-[10px] font-mono opacity-70">{t.team_code}</span>
+                          </div>
+                          <div>
+                            <div className="font-display font-bold text-base leading-tight">{t.city}</div>
+                            <div className="text-[11px] truncate opacity-80">
+                              {isMine ? 'Your Team' : isOccupied ? t.ownerUsername : 'Available'}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* DESIGN A: LIVE / PAUSED AUCTION (Hero Stage + Flexible Middle + Sticky Bottom Thumb Dock) */}
+              {isLiveOrPaused && (
+                <>
+                  <div className="shrink-0 space-y-2">
+                    {banner && (
+                      <div
+                        className={`rounded-lg px-3 py-1.5 text-center font-display font-bold text-sm shadow-sm ${
+                          banner.type === 'sold'
+                            ? 'bg-emerald-500 text-slate-950'
+                            : 'bg-slate-800 text-slate-200'
+                        }`}
+                      >
+                        {banner.text}
+                      </div>
+                    )}
+
+                    <PlayerCard
+                      player={currentPlayer}
+                      currentBid={room.current_bid}
+                      highestBidderTeamCode={room.highest_bidder_team_code}
+                      recentBids={recentBids}
+                      phaseEndsAt={room.phase_ends_at}
+                      totalDurationSec={totalDurationSec}
+                      secondsLeft={secondsLeft}
+                      isPaused={room.status === 'paused'}
+                      pausedRemainingMs={room.pausedRemainingMs}
+                    />
+
+                    {/* Desktop BidDock right below Hero Stage */}
+                    <div className="hidden lg:block rounded-xl border border-slate-200 dark:border-slate-800/90 overflow-hidden">
+                      <BidDock {...dockProps} />
+                    </div>
+                  </div>
+
+                  {/* Mobile Middle Flexible Tabs & Stream (No Page Scroll!) */}
+                  <div className="lg:hidden flex-1 min-h-0 flex flex-col">
+                    <div className="shrink-0 grid grid-cols-4 border-b border-slate-200 dark:border-slate-800/80 text-xs font-medium">
+                      {[
+                        { id: 'chat', label: 'Chat', count: chatMessages.length },
+                        { id: 'squads', label: 'Squads', count: myTeam?.squadCount ?? 0 },
+                        { id: 'trades', label: 'Trades', count: pendingTradesForMe },
+                        { id: 'participants', label: 'Users', count: participants.length }
+                      ].map((tab) => {
+                        const active = mobileSubTab === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            onClick={() => setMobileSubTab(tab.id)}
+                            className={`touch-manipulation py-2 px-1 border-b-2 flex items-center justify-center gap-1 transition ${
+                              active
+                                ? 'border-cyan-400 text-slate-900 dark:text-white font-semibold'
+                                : 'border-transparent text-slate-500'
+                            }`}
+                          >
+                            <span>{tab.label}</span>
+                            {tab.count > 0 && (
+                              <span className="px-1 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px] text-slate-700 dark:text-slate-300">
+                                {tab.count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+                      {mobileSubTab === 'chat' && (
+                        <ChatFeed
+                          compact
+                          messages={chatMessages}
+                          onSend={(message) => handleAction('chat:send', { message })}
+                        />
+                      )}
+                      {mobileSubTab === 'squads' && (
+                        <div className="flex-1 overflow-y-auto py-2.5">
+                          <SquadView
+                            teams={teams}
+                            myTeamCode={myTeamCode}
+                            trades={trades}
+                            settings={room.settings}
+                            isSpectator={isSpectator}
+                            onClaimTeam={(teamCode) => handleAction('team:select', { teamCode })}
+                            onToggleTradeAvailability={(playerId) => handleAction('trade:toggleAvailability', { playerId })}
+                          />
+                        </div>
+                      )}
+                      {mobileSubTab === 'trades' && (
+                        <div className="flex-1 overflow-y-auto py-2.5">
+                          <TradeBoard
+                            teams={teams}
+                            trades={trades}
+                            roomPlayers={roomPlayers}
+                            myTeamCode={myTeamCode}
+                            isSpectator={isSpectator}
+                            onProposeTrade={(payload) => emitAsync('trade:propose', payload)}
+                            onRespondTrade={(tradeId, action) => handleAction('trade:respond', { tradeId, action })}
+                          />
+                        </div>
+                      )}
+                      {mobileSubTab === 'participants' && (
+                        <div className="flex-1 overflow-y-auto py-2.5">
+                          <ParticipantsPanel
+                            participants={participants}
+                            room={room}
+                            mySessionId={sessionId}
+                            isEffectiveHost={isEffectiveHost}
+                            onAppointCoHost={(targetSessionId) => handleAction('host:cohost', { targetSessionId })}
+                            onKick={(targetSessionId) => handleAction('host:kick', { targetSessionId })}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Mobile Persistent Bottom Thumb-Zone Bid Dock */}
+                  <div className="lg:hidden shrink-0 -mx-2.5">
+                    <BidDock {...dockProps} />
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          {activeTab === 'squads' && (
+            <SquadView
+              teams={teams}
+              myTeamCode={myTeamCode}
+              trades={trades}
+              settings={room.settings}
+              isSpectator={isSpectator}
+              onClaimTeam={(teamCode) => handleAction('team:select', { teamCode })}
+              onToggleTradeAvailability={(playerId) => handleAction('trade:toggleAvailability', { playerId })}
+            />
+          )}
+
+          {activeTab === 'trades' && (
+            <TradeBoard
+              teams={teams}
+              trades={trades}
+              roomPlayers={roomPlayers}
+              myTeamCode={myTeamCode}
+              isSpectator={isSpectator}
+              onProposeTrade={(payload) => emitAsync('trade:propose', payload)}
+              onRespondTrade={(tradeId, action) => handleAction('trade:respond', { tradeId, action })}
+            />
+          )}
+
+          {activeTab === 'sets' && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0D1526] p-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                Auction Sets ({room.auction_phase.replace(/_/g, ' ')})
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {sets.map((s) => (
+                  <span
+                    key={s.name}
+                    className={`text-xs px-2.5 py-1 rounded-md border ${
+                      s.name === room.current_set
+                        ? 'border-cyan-400 bg-cyan-500/15 text-cyan-400 font-semibold'
+                        : s.upcoming === 0
+                        ? 'border-slate-200 dark:border-slate-800 text-slate-500 line-through opacity-55'
+                        : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {s.name} ({s.upcoming}/{s.total}) {s.isAccelerated ? '· Accel' : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'chat' && (
+            <ChatFeed
+              messages={chatMessages}
+              onSend={(message) => handleAction('chat:send', { message })}
+            />
+          )}
+
+          {activeTab === 'participants' && (
+            <ParticipantsPanel
+              participants={participants}
+              room={room}
+              mySessionId={sessionId}
+              isEffectiveHost={isEffectiveHost}
+              onAppointCoHost={(targetSessionId) => handleAction('host:cohost', { targetSessionId })}
+              onKick={(targetSessionId) => handleAction('host:kick', { targetSessionId })}
+            />
+          )}
+        </div>
+
+        {/* Desktop Sidebar: Room Chat */}
+        <div className="hidden lg:block lg:col-span-4 sticky top-16">
+          <ChatFeed
+            messages={chatMessages}
+            onSend={(message) => handleAction('chat:send', { message })}
+          />
+        </div>
+      </div>
+
+      {showSettings && (
+        <RoomSettingsModal
+          settings={room.settings}
+          onSave={(newSettings) => emitAsync('host:settings', { settings: newSettings })}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showPlayersModal && (
+        <PlayersModal
+          roomPlayers={roomPlayers}
+          currentSet={room.current_set}
+          onClose={() => setShowPlayersModal(false)}
+        />
+      )}
+
+      {showPurseModal && (
+        <PurseOverviewModal
+          teams={teams}
+          settings={room.settings}
+          highestBidderTeamCode={room.highest_bidder_team_code}
+          onClose={() => setShowPurseModal(false)}
+        />
+      )}
+    </div>
+  );
+}

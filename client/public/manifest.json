@@ -1,0 +1,17 @@
+{
+  "name": "IPL Auction Arena",
+  "short_name": "IPL Auction",
+  "description": "Real-time multiplayer IPL cricket auction platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060B16",
+  "theme_color": "#060B16",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

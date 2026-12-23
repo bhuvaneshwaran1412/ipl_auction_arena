@@ -1,0 +1,168 @@
+import { roomManager } from '../engine/roomManager.js';
+
+export function registerSocketHandlers(io) {
+  roomManager.setIO(io);
+
+  io.on('connection', (socket) => {
+    const emitError = (cb, err) => {
+      const msg = err?.message || 'Action failed.';
+      if (typeof cb === 'function') cb({ ok: false, error: msg });
+      else socket.emit('action:error', { error: msg });
+    };
+
+    const wrap = (fn) => async (payload = {}, cb) => {
+      try {
+        const result = await fn(payload);
+        if (typeof cb === 'function') cb({ ok: true, data: result });
+      } catch (err) {
+        emitError(cb, err);
+      }
+    };
+
+    socket.on('room:join', wrap(async ({ roomCode, sessionId, username }) => {
+      if (!roomCode || !sessionId) throw new Error('Room code and session ID are required.');
+      const code = roomCode.toUpperCase();
+
+      if (socket.data.roomCode && socket.data.roomCode !== code) {
+        socket.leave(socket.data.roomCode);
+      }
+
+      socket.data.roomCode = code;
+      socket.data.sessionId = sessionId;
+      socket.join(code);
+
+      return roomManager.joinRoom({ roomCode: code, sessionId, username });
+    }));
+
+    socket.on('team:select', wrap(async ({ teamCode }) => {
+      await roomManager.selectTeam({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        teamCode
+      });
+    }));
+
+    socket.on('team:leave', wrap(async () => {
+      await roomManager.leaveTeam({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId
+      });
+    }));
+
+    socket.on('host:cohost', wrap(async ({ targetSessionId }) => {
+      await roomManager.appointCoHost({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        targetSessionId
+      });
+    }));
+
+    socket.on('host:kick', wrap(async ({ targetSessionId }) => {
+      await roomManager.kickParticipant({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        targetSessionId
+      });
+    }));
+
+    socket.on('host:settings', wrap(async ({ settings }) => {
+      await roomManager.updateSettings({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        settings
+      });
+    }));
+
+    socket.on('auction:start', wrap(async () => {
+      await roomManager.startAuction({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId
+      });
+    }));
+
+    socket.on('auction:cancelCountdown', wrap(async () => {
+      await roomManager.cancelCountdown({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId
+      });
+    }));
+
+    socket.on('auction:pause', wrap(async () => {
+      await roomManager.pauseAuction({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId
+      });
+    }));
+
+    socket.on('auction:resume', wrap(async () => {
+      await roomManager.resumeAuction({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId
+      });
+    }));
+
+    socket.on('auction:end', wrap(async () => {
+      await roomManager.endAuction({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId
+      });
+    }));
+
+    socket.on('auction:restartBid', wrap(async () => {
+      await roomManager.restartBid({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId
+      });
+    }));
+
+    socket.on('auction:bid', wrap(async ({ bidAmount }) => {
+      await roomManager.placeBid({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        bidAmount
+      });
+    }));
+
+    socket.on('trade:toggleAvailability', wrap(async ({ playerId }) => {
+      await roomManager.toggleTradeAvailability({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        playerId
+      });
+    }));
+
+    socket.on('trade:propose', wrap(async (payload) => {
+      await roomManager.proposeTrade({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        ...payload
+      });
+    }));
+
+    socket.on('trade:respond', wrap(async ({ tradeId, action }) => {
+      await roomManager.respondTrade({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        tradeId,
+        action
+      });
+    }));
+
+    socket.on('chat:send', wrap(async ({ message }) => {
+      await roomManager.sendChatMessage({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        message
+      });
+    }));
+
+    socket.on('disconnect', () => {
+      const { roomCode, sessionId } = socket.data;
+      if (roomCode && sessionId) {
+        roomManager.handleDisconnect({ roomCode, sessionId }).catch((err) => {
+          console.error('Disconnect handler error:', err);
+        });
+      }
+    });
+  });
+}

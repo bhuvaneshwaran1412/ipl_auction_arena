@@ -1,0 +1,186 @@
+import { AUCTION_CONSTANTS } from '../constants/teams.js';
+
+/**
+ * Fixed automatic bid increment based on player's base price (in Lakhs).
+ * - >= 200L (₹2 Cr+): +25L
+ * - 100L to < 200L (₹1 Cr to < ₹2 Cr): +15L
+ * - 30L to < 100L (₹30 L to < ₹1 Cr): +10L
+ */
+export function getBidIncrement(basePriceLakhs) {
+  if (basePriceLakhs >= 200) return 25;
+  if (basePriceLakhs >= 100) return 15;
+  return 10;
+}
+
+export function getNextBidAmount(basePriceLakhs, currentBidLakhs, highestBidderTeamCode) {
+  if (!highestBidderTeamCode || currentBidLakhs === 0) {
+    return basePriceLakhs;
+  }
+  return currentBidLakhs + getBidIncrement(basePriceLakhs);
+}
+
+/**
+ * Minimum purse a team must keep in reserve to afford remaining required minimum squad slots
+ * at the ₹30L minimum base price.
+ */
+export function getRequiredReserve(projectedSquadSize, minSquadSize) {
+  const remainingSlots = Math.max(0, minSquadSize - projectedSquadSize);
+  return remainingSlots * AUCTION_CONSTANTS.MIN_BASE_PRICE_LAKHS;
+}
+
+/**
+ * Authoritative server-side bid validation.
+ */
+export function validateBid({
+  room,
+  team,
+  squadPlayers,
+  currentPlayer,
+  bidAmount
+}) {
+  if (room.status !== 'live') {
+    return { valid: false, reason: 'Auction is not currently live.' };
+  }
+  if (!currentPlayer) {
+    return { valid: false, reason: 'No active player on the block.' };
+  }
+  if (room.highest_bidder_team_code === team.team_code) {
+    return { valid: false, reason: 'Your team already holds the highest bid.' };
+  }
+
+  const expectedBid = getNextBidAmount(
+    currentPlayer.base_price,
+    room.current_bid,
+    room.highest_bidder_team_code
+  );
+  if (bidAmount !== expectedBid) {
+    return { valid: false, reason: `Bid must be exactly ₹${expectedBid} L.` };
+  }
+
+  const settings = room.settings || {};
+  const minSquad = settings.minSquad ?? AUCTION_CONSTANTS.DEFAULT_MIN_SQUAD;
+  const maxSquad = settings.maxSquad ?? AUCTION_CONSTANTS.DEFAULT_MAX_SQUAD;
+
+  if (room.auction_phase === 'min_squad_completion' && squadPlayers.length >= minSquad) {
+    return { valid: false, reason: 'Your team has already reached the minimum squad size.' };
+  }
+
+  if (squadPlayers.length >= maxSquad) {
+    return { valid: false, reason: `Maximum squad size (${maxSquad}) reached.` };
+  }
+
+  const overseasCount = squadPlayers.filter((p) => p.is_overseas).length;
+  if (currentPlayer.is_overseas && overseasCount >= AUCTION_CONSTANTS.MAX_OVERSEAS) {
+    return { valid: false, reason: `Overseas player limit (${AUCTION_CONSTANTS.MAX_OVERSEAS}) reached.` };
+  }
+
+  if (team.remaining_purse < bidAmount) {
+    return { valid: false, reason: 'Insufficient purse balance for this bid.' };
+  }
+
+  const reserveNeeded = getRequiredReserve(squadPlayers.length + 1, minSquad);
+  if (team.remaining_purse - bidAmount < reserveNeeded) {
+    return {
+      valid: false,
+      reason: `Cannot bid: must reserve ₹${reserveNeeded} L to complete the minimum ${minSquad}-player squad.`
+    };
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Authoritative server-side trade validation.
+ */
+export function validateTrade({
+  room,
+  proposerTeam,
+  targetTeam,
+  proposerSquad,
+  targetSquad,
+  offerPlayerIds,
+  offerCash,
+  requestPlayerIds,
+  requestCash
+}) {
+  if (room.status === 'results') {
+    return { valid: false, reason: 'Trading is closed once the auction has ended.' };
+  }
+  if (proposerTeam.team_code === targetTeam.team_code) {
+    return { valid: false, reason: 'Cannot trade with your own team.' };
+  }
+  if (offerCash < 0 || requestCash < 0 || !Number.isInteger(offerCash) || !Number.isInteger(requestCash)) {
+    return { valid: false, reason: 'Cash amounts must be non-negative whole numbers (in Lakhs).' };
+  }
+  if (offerPlayerIds.length === 0 || requestPlayerIds.length === 0) {
+    return { valid: false, reason: 'Cash-only transfers are prohibited. Both sides must include at least one player.' };
+  }
+
+  const proposerIds = new Set(proposerSquad.map((p) => p.player_id));
+  const targetIds = new Set(targetSquad.map((p) => p.player_id));
+
+  for (const pid of offerPlayerIds) {
+    if (!proposerIds.has(pid)) {
+      return { valid: false, reason: 'One or more offered players do not belong to the proposing team.' };
+    }
+  }
+  for (const pid of requestPlayerIds) {
+    if (!targetIds.has(pid)) {
+      return { valid: false, reason: 'One or more requested players do not belong to the target team.' };
+    }
+  }
+
+  const offeredPlayers = proposerSquad.filter((p) => offerPlayerIds.includes(p.player_id));
+  const requestedPlayers = targetSquad.filter((p) => requestPlayerIds.includes(p.player_id));
+
+  // Net cash check
+  const proposerNewPurse = proposerTeam.remaining_purse - offerCash + requestCash;
+  const targetNewPurse = targetTeam.remaining_purse - requestCash + offerCash;
+
+  if (proposerNewPurse < 0) {
+    return { valid: false, reason: `${proposerTeam.team_code} does not have enough purse for the cash component.` };
+  }
+  if (targetNewPurse < 0) {
+    return { valid: false, reason: `${targetTeam.team_code} does not have enough purse for the cash component.` };
+  }
+
+  const settings = room.settings || {};
+  const minSquad = settings.minSquad ?? AUCTION_CONSTANTS.DEFAULT_MIN_SQUAD;
+  const maxSquad = settings.maxSquad ?? AUCTION_CONSTANTS.DEFAULT_MAX_SQUAD;
+
+  const proposerNewSize = proposerSquad.length - offeredPlayers.length + requestedPlayers.length;
+  const targetNewSize = targetSquad.length - requestedPlayers.length + offeredPlayers.length;
+
+  if (proposerNewSize > maxSquad || targetNewSize > maxSquad) {
+    return { valid: false, reason: `Trade would exceed maximum squad size (${maxSquad}).` };
+  }
+
+  const proposerReserve = getRequiredReserve(proposerNewSize, minSquad);
+  const targetReserve = getRequiredReserve(targetNewSize, minSquad);
+
+  if (proposerNewPurse < proposerReserve) {
+    return { valid: false, reason: `${proposerTeam.team_code} must reserve ₹${proposerReserve} L for minimum squad completion.` };
+  }
+  if (targetNewPurse < targetReserve) {
+    return { valid: false, reason: `${targetTeam.team_code} must reserve ₹${targetReserve} L for minimum squad completion.` };
+  }
+
+  const proposerNewOverseas =
+    proposerSquad.filter((p) => p.is_overseas).length -
+    offeredPlayers.filter((p) => p.is_overseas).length +
+    requestedPlayers.filter((p) => p.is_overseas).length;
+
+  const targetNewOverseas =
+    targetSquad.filter((p) => p.is_overseas).length -
+    requestedPlayers.filter((p) => p.is_overseas).length +
+    offeredPlayers.filter((p) => p.is_overseas).length;
+
+  if (proposerNewOverseas > AUCTION_CONSTANTS.MAX_OVERSEAS) {
+    return { valid: false, reason: `${proposerTeam.team_code} would exceed the ${AUCTION_CONSTANTS.MAX_OVERSEAS} overseas player limit.` };
+  }
+  if (targetNewOverseas > AUCTION_CONSTANTS.MAX_OVERSEAS) {
+    return { valid: false, reason: `${targetTeam.team_code} would exceed the ${AUCTION_CONSTANTS.MAX_OVERSEAS} overseas player limit.` };
+  }
+
+  return { valid: true };
+}
