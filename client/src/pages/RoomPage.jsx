@@ -115,10 +115,26 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     const onChat = (msg) => {
       setState((prev) => (prev ? { ...prev, chatMessages: [...prev.chatMessages, msg] } : prev));
     };
-    const onBid = ({ teamCode, amount }) => {
+    const onBid = ({ teamCode, amount, phaseEndsAt, nextBidAmount }) => {
       play('bid');
       if (navigator.vibrate) navigator.vibrate(15);
       setRecentBids((prev) => [...prev.slice(-2), { teamCode, amount }]);
+      if (phaseEndsAt) {
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                room: {
+                  ...prev.room,
+                  current_bid: amount,
+                  highest_bidder_team_code: teamCode,
+                  phase_ends_at: phaseEndsAt,
+                  nextBidAmount: nextBidAmount ?? prev.room.nextBidAmount
+                }
+              }
+            : prev
+        );
+      }
     };
     const onSold = ({ player, teamCode, price }) => {
       const key = `sold:${player?.id}:${teamCode}:${price}`;

@@ -9,6 +9,14 @@ before(async () => {
 });
 
 after(async () => {
+  for (const code of [
+    ...roomManager.auctionTimers.keys(),
+    ...roomManager.countdownTimers.keys(),
+    ...roomManager.cleanupTimers.keys(),
+    ...roomManager.hostTransferTimers.keys()
+  ]) {
+    roomManager.clearAllTimers(code);
+  }
   await pool.end();
 });
 

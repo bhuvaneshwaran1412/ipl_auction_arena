@@ -896,33 +896,44 @@ class RoomManager {
   async placeBid({ roomCode, sessionId, bidAmount }) {
     const code = roomCode.toUpperCase();
     return this.withRoomLock(code, async () => {
-      const room = await this.getRoomByCode(code);
-      if (!room) throw new Error('Room not found.');
-
-      const pRes = await query(
-        'SELECT * FROM participants WHERE room_id = $1 AND session_id = $2',
-        [room.id, sessionId]
+      // Single joined read for room + participant + active player
+      const baseRes = await query(
+        `SELECT r.*,
+                pt.team_code AS p_team_code,
+                pl.id AS pl_id, pl.base_price AS pl_base_price, pl.is_overseas AS pl_is_overseas, pl.is_accelerated AS pl_is_accelerated
+         FROM rooms r
+         LEFT JOIN participants pt ON pt.room_id = r.id AND pt.session_id = $2
+         LEFT JOIN players pl ON pl.id = r.current_player_id
+         WHERE r.code = $1`,
+        [code, sessionId]
       );
-      const participant = pRes.rows[0];
-      if (!participant || !participant.team_code) {
+      const row = baseRes.rows[0];
+      if (!row) throw new Error('Room not found.');
+      if (!row.p_team_code) {
         throw new Error('Only team owners can place bids.');
       }
 
-      const teamRes = await query(
-        'SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2',
-        [room.id, participant.team_code]
-      );
+      const room = row;
+      const currentPlayer = row.pl_id
+        ? {
+            id: row.pl_id,
+            base_price: row.pl_base_price,
+            is_overseas: row.pl_is_overseas,
+            is_accelerated: row.pl_is_accelerated
+          }
+        : null;
+
+      const [teamRes, squadRes] = await Promise.all([
+        query('SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2', [room.id, row.p_team_code]),
+        query(
+          `SELECT rp.player_id, p.is_overseas
+           FROM room_players rp
+           JOIN players p ON p.id = rp.player_id
+           WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'`,
+          [room.id, row.p_team_code]
+        )
+      ]);
       const team = teamRes.rows[0];
-
-      const squadRes = await query(`
-        SELECT rp.*, p.is_overseas
-        FROM room_players rp
-        JOIN players p ON p.id = rp.player_id
-        WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'
-      `, [room.id, team.team_code]);
-
-      const playerRes = await query('SELECT * FROM players WHERE id = $1', [room.current_player_id]);
-      const currentPlayer = playerRes.rows[0];
 
       const check = validateBid({
         room,
@@ -941,28 +952,33 @@ class RoomManager {
         ? AUCTION_CONSTANTS.ACCELERATED_BID_TIMER_SEC
         : (room.settings?.bidTimerSec ?? AUCTION_CONSTANTS.DEFAULT_BID_TIMER_SEC);
       const endsAt = new Date(Date.now() + durationSec * 1000);
+      const numericBid = Number(bidAmount);
 
-      await withTransaction(async (client) => {
-        await client.query(
-          `UPDATE rooms SET current_bid = $1, highest_bidder_team_code = $2, phase_ends_at = $3 WHERE id = $4`,
-          [Number(bidAmount), team.team_code, endsAt, room.id]
-        );
-        await client.query(
-          `INSERT INTO bids (room_id, player_id, team_code, amount) VALUES ($1, $2, $3, $4)`,
-          [room.id, currentPlayer.id, team.team_code, Number(bidAmount)]
-        );
-      });
+      // Single atomic CTE updates room bid state and logs accepted bid in 1 round-trip
+      await query(
+        `WITH upd AS (
+           UPDATE rooms
+           SET current_bid = $1, highest_bidder_team_code = $2, phase_ends_at = $3
+           WHERE id = $4
+           RETURNING id
+         )
+         INSERT INTO bids (room_id, player_id, team_code, amount)
+         SELECT id, $5, $2, $1 FROM upd`,
+        [numericBid, team.team_code, endsAt, room.id, currentPlayer.id]
+      );
 
       this._schedulePlayerResolution(code, durationSec * 1000);
 
+      const nextBidAmount = getNextBidAmount(currentPlayer.base_price, numericBid, team.team_code);
       if (this.io) {
         this.io.to(code).emit('auction:bid', {
           teamCode: team.team_code,
-          amount: Number(bidAmount),
-          playerId: currentPlayer.id
+          amount: numericBid,
+          playerId: currentPlayer.id,
+          phaseEndsAt: endsAt.toISOString(),
+          nextBidAmount
         });
       }
-      await this.broadcastState(code);
     });
   }
 
