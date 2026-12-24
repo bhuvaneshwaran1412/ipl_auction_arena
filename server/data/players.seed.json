@@ -63,8 +63,9 @@
           "order": 7,
           "name": "Rashid Khan",
           "role": "Spinner",
-          "isOverseas": false,
-          "nationality": "India",
+          "isOverseas": true,
+          "nationality": "Afghanistan",
+          "countryCode": "AF",
           "basePrice": 200,
           "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Rashid_Khan.jpg/330px-Rashid_Khan.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
         },

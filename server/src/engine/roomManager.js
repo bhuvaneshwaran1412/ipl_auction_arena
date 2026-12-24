@@ -126,7 +126,8 @@ class RoomManager {
         SELECT
           rp.id AS room_player_id, rp.player_id, rp.status, rp.team_code, rp.sold_price, rp.available_for_trade, rp.sold_at,
           p.name, p.set_name, p.set_order, p.player_order, p.is_accelerated, p.base_price,
-          p.nationality, p.country_code, p.is_overseas, p.role, p.batting_hand, p.bowling_style, p.image_url
+          p.nationality, p.country_code, p.is_overseas, p.role, p.batting_hand, p.bowling_style, p.image_url,
+          p.tier, p.score
         FROM room_players rp
         JOIN players p ON p.id = rp.player_id
         WHERE rp.room_id = $1
@@ -920,10 +921,16 @@ class RoomManager {
         : (room.settings?.bidTimerSec ?? AUCTION_CONSTANTS.DEFAULT_BID_TIMER_SEC);
       const endsAt = new Date(Date.now() + durationSec * 1000);
 
-      await query(
-        `UPDATE rooms SET current_bid = $1, highest_bidder_team_code = $2, phase_ends_at = $3 WHERE id = $4`,
-        [Number(bidAmount), team.team_code, endsAt, room.id]
-      );
+      await withTransaction(async (client) => {
+        await client.query(
+          `UPDATE rooms SET current_bid = $1, highest_bidder_team_code = $2, phase_ends_at = $3 WHERE id = $4`,
+          [Number(bidAmount), team.team_code, endsAt, room.id]
+        );
+        await client.query(
+          `INSERT INTO bids (room_id, player_id, team_code, amount) VALUES ($1, $2, $3, $4)`,
+          [room.id, currentPlayer.id, team.team_code, Number(bidAmount)]
+        );
+      });
 
       this._schedulePlayerResolution(code, durationSec * 1000);
 

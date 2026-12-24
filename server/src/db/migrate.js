@@ -16,8 +16,13 @@ CREATE TABLE IF NOT EXISTS players (
   batting_hand TEXT NOT NULL DEFAULT 'Right-Handed',
   bowling_style TEXT NOT NULL DEFAULT 'N/A',
   image_url TEXT,
+  tier TEXT,
+  score INTEGER,
   UNIQUE (name, set_name)
 );
+
+ALTER TABLE players ADD COLUMN IF NOT EXISTS tier TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS score INTEGER;
 
 CREATE TABLE IF NOT EXISTS rooms (
   id SERIAL PRIMARY KEY,
@@ -133,6 +138,17 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   message TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS bids (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  team_code TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_bids_room_player ON bids (room_id, player_id);
 
 CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms(code);
 CREATE INDEX IF NOT EXISTS idx_rooms_type_status ON rooms(type, status);

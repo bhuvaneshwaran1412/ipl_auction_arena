@@ -8,6 +8,7 @@ import { registerSocketHandlers } from './socket/handlers.js';
 import { roomManager } from './engine/roomManager.js';
 import { runMigrations } from './db/migrate.js';
 import { seedPlayers } from './db/seed.js';
+import { syncPlayerTiersAndRashid } from './db/syncTiers.js';
 import { query } from './db/pool.js';
 
 dotenv.config();
@@ -53,6 +54,7 @@ async function bootstrap() {
     if (countRes.rows[0].cnt === 0) {
       await seedPlayers({ enrich: false });
     }
+    await syncPlayerTiersAndRashid();
     await roomManager.recoverActiveTimers();
   } catch (err) {
     console.warn('Database startup warning (check DATABASE_URL):', err.message);
