@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Gavel, List, User, Wallet } from 'lucide-react';
+import { Gavel, List, User, Wallet, Star } from 'lucide-react';
 import { formatLakhs, getCountryFlag } from '../utils/formatters.js';
 import { TEAM_MAP } from '../constants/teams.js';
 
@@ -201,7 +201,11 @@ export default function PlayerCard({
   totalDurationSec = 10,
   secondsLeft = 0,
   isPaused = false,
-  pausedRemainingMs = null
+  pausedRemainingMs = null,
+  isSpectator = false,
+  isWatchlisted = false,
+  watchlistGlow = false,
+  onToggleWatchlist
 }) {
   const [imgError, setImgError] = useState(false);
   const [progress, setProgress] = useState(100);
@@ -242,7 +246,13 @@ export default function PlayerCard({
   const isUrgent = !isPaused && secondsLeft > 0 && secondsLeft <= 3;
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0D1526] shadow-sm overflow-hidden">
+    <div
+      className={`rounded-xl border bg-white dark:bg-[#0D1526] shadow-sm overflow-hidden transition-shadow duration-300 ${
+        watchlistGlow
+          ? 'border-amber-400/80 ring-2 ring-amber-400/50 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
+          : 'border-slate-200 dark:border-slate-800/90'
+      }`}
+    >
       <div className="h-1 w-full bg-slate-200 dark:bg-[#060B16] overflow-hidden">
         <div
           className={`h-full transition-colors duration-200 ${
@@ -295,9 +305,26 @@ export default function PlayerCard({
 
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white truncate leading-tight">
-                  {player.name}
-                </h2>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white truncate leading-tight">
+                    {player.name}
+                  </h2>
+                  {!isSpectator && onToggleWatchlist && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleWatchlist(player.player_id)}
+                      className="touch-manipulation p-1 rounded-md hover:bg-slate-800/50 transition shrink-0"
+                      title={isWatchlisted ? 'Remove from private watchlist' : 'Add to private watchlist'}
+                      aria-label="Toggle watchlist"
+                    >
+                      <Star
+                        className={`w-4 h-4 ${
+                          isWatchlisted ? 'fill-amber-400 text-amber-400' : 'text-slate-400 hover:text-amber-300'
+                        }`}
+                      />
+                    </button>
+                  )}
+                </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {player.batting_hand}
                   {player.bowling_style && player.bowling_style !== 'N/A' ? ` · ${player.bowling_style}` : ''}

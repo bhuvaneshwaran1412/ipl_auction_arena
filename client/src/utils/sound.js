@@ -12,6 +12,10 @@ function getCtx() {
   return audioCtx;
 }
 
+export function unlockAudio() {
+  getCtx();
+}
+
 function playTone(freq, duration, type = 'sine', gainVal = 0.12, delay = 0) {
   const ctx = getCtx();
   if (!ctx) return;
@@ -52,5 +56,11 @@ export const soundFX = {
   end() {
     playTone(659.25, 0.14, 'sine', 0.12, 0);
     playTone(523.25, 0.25, 'sine', 0.12, 0.14);
+  },
+  watchlistChime() {
+    // Soft <1s three-note chime for shortlisted player alerts
+    playTone(659.25, 0.16, 'sine', 0.1, 0);
+    playTone(830.61, 0.16, 'sine', 0.1, 0.12);
+    playTone(987.77, 0.3, 'sine', 0.11, 0.24);
   }
 };

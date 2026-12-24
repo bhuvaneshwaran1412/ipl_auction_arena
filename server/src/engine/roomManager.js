@@ -1514,6 +1514,51 @@ class RoomManager {
     });
   }
 
+  async getWatchlist({ roomCode, sessionId }) {
+    const code = roomCode.toUpperCase();
+    const room = await this.getRoomByCode(code);
+    if (!room) return [];
+
+    const pRes = await query('SELECT * FROM participants WHERE room_id = $1 AND session_id = $2', [room.id, sessionId]);
+    const participant = pRes.rows[0];
+    if (!participant?.team_code) return [];
+
+    const wlRes = await query(
+      'SELECT player_id FROM watchlists WHERE room_id = $1 AND team_code = $2 ORDER BY created_at ASC',
+      [room.id, participant.team_code]
+    );
+    return wlRes.rows.map((r) => r.player_id);
+  }
+
+  async toggleWatchlist({ roomCode, sessionId, playerId }) {
+    const code = roomCode.toUpperCase();
+    const room = await this.getRoomByCode(code);
+    if (!room) throw new Error('Room not found.');
+
+    const pRes = await query('SELECT * FROM participants WHERE room_id = $1 AND session_id = $2', [room.id, sessionId]);
+    const participant = pRes.rows[0];
+    if (!participant?.team_code) {
+      throw new Error('Only team owners can use the private watchlist.');
+    }
+
+    const pid = Number(playerId);
+    const existsRes = await query(
+      'SELECT id FROM watchlists WHERE room_id = $1 AND team_code = $2 AND player_id = $3',
+      [room.id, participant.team_code, pid]
+    );
+
+    if (existsRes.rows.length > 0) {
+      await query('DELETE FROM watchlists WHERE id = $1', [existsRes.rows[0].id]);
+    } else {
+      await query(
+        'INSERT INTO watchlists (room_id, team_code, player_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+        [room.id, participant.team_code, pid]
+      );
+    }
+
+    return this.getWatchlist({ roomCode: code, sessionId });
+  }
+
   async sendChatMessage({ roomCode, sessionId, message }) {
     const code = roomCode.toUpperCase();
     const cleanMsg = (message || '').trim().slice(0, 400);

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Copy, Check, Settings, Play, Pause, Square, Gavel,
-  Users, ArrowLeftRight, MessageSquare, ShieldAlert, XCircle, Layers, Share2, RotateCcw, ArrowLeft, X
+  Users, ArrowLeftRight, MessageSquare, ShieldAlert, XCircle, Layers, Share2, RotateCcw, ArrowLeft, X, Star
 } from 'lucide-react';
 import { useSocket } from '../context/SocketContext.jsx';
 import { useSound } from '../context/SoundContext.jsx';
+import { soundFX, unlockAudio } from '../utils/sound.js';
 import { formatLakhs, getBidIncrement } from '../utils/formatters.js';
 import { TEAM_MAP } from '../constants/teams.js';
 import PlayerCard, { BidDock } from '../components/PlayerCard.jsx';
@@ -36,7 +37,21 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [banner, setBanner] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [watchlistIds, setWatchlistIds] = useState([]);
+  const [watchlistBanner, setWatchlistBanner] = useState(null);
+  const [watchlistGlow, setWatchlistGlow] = useState(false);
+  const [chimeEnabled, setChimeEnabled] = useState(() => localStorage.getItem('ipl_watchlist_chime') !== 'false');
   const lastTickRef = useRef(-1);
+
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   useEffect(() => {
     if (!socket || !connected || needsName || !username) return;
@@ -152,6 +167,66 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     const id = setInterval(update, 150);
     return () => clearInterval(id);
   }, [state?.room?.phase_ends_at, state?.room?.status, play]);
+
+  const currentTeamCodeForWl = state?.participants?.find((p) => p.session_id === sessionId)?.team_code || null;
+
+  useEffect(() => {
+    if (!socket || !connected || !state?.room?.code || !currentTeamCodeForWl) {
+      setWatchlistIds([]);
+      return;
+    }
+    emitAsync('watchlist:get')
+      .then((res) => {
+        if (Array.isArray(res?.playerIds)) setWatchlistIds(res.playerIds);
+      })
+      .catch(() => {});
+  }, [socket, connected, state?.room?.code, currentTeamCodeForWl]);
+
+  useEffect(() => {
+    const cp = state?.currentPlayer;
+    const rm = state?.room;
+    if (!cp || !rm || rm.status !== 'live' || !currentTeamCodeForWl) {
+      setWatchlistBanner(null);
+      setWatchlistGlow(false);
+      return;
+    }
+    if (!watchlistIds.includes(cp.player_id)) {
+      setWatchlistGlow(false);
+      setWatchlistBanner(null);
+      return;
+    }
+
+    const storageKey = `ipl_wl_alerted_${roomCode}`;
+    const roundKey = `${rm.auction_phase}:${cp.player_id}`;
+    let seen = [];
+    try {
+      seen = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    } catch {
+      seen = [];
+    }
+    if (seen.includes(roundKey)) return;
+
+    seen.push(roundKey);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(seen.slice(-400)));
+    } catch {
+      // ignore storage quota errors
+    }
+
+    setWatchlistBanner({
+      name: cp.name,
+      basePrice: cp.base_price,
+      key: roundKey
+    });
+    setWatchlistGlow(true);
+    if (chimeEnabled) soundFX.watchlistChime();
+    if (navigator.vibrate) navigator.vibrate([35, 30, 55]);
+
+    const t = setTimeout(() => {
+      setWatchlistBanner((prev) => (prev?.key === roundKey ? null : prev));
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [state?.currentPlayer?.player_id, state?.room?.status, state?.room?.auction_phase, currentTeamCodeForWl, watchlistIds, roomCode, chimeEnabled]);
 
   useEffect(() => {
     if (!onRegisterBack) return;
@@ -644,6 +719,24 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                       </div>
                     )}
 
+                    {watchlistBanner && (
+                      <button
+                        type="button"
+                        onClick={() => setWatchlistBanner(null)}
+                        className="w-full rounded-lg border border-amber-400/70 bg-amber-500/15 px-3 py-1.5 text-left flex items-center justify-between gap-2 text-xs text-amber-200 shadow-sm"
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0 truncate">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
+                          <strong className="text-amber-300 shrink-0">Your favourite player is up!</strong>
+                          <span className="truncate font-semibold text-white">{watchlistBanner.name}</span>
+                          <span className="font-mono text-emerald-300 shrink-0">
+                            · Base {formatLakhs(watchlistBanner.basePrice)}
+                          </span>
+                        </span>
+                        <span className="text-[10px] text-amber-300/80 shrink-0">Tap to close</span>
+                      </button>
+                    )}
+
                     <PlayerCard
                       player={currentPlayer}
                       currentBid={room.current_bid}
@@ -654,6 +747,17 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                       secondsLeft={secondsLeft}
                       isPaused={room.status === 'paused'}
                       pausedRemainingMs={room.pausedRemainingMs}
+                      isSpectator={isSpectator}
+                      isWatchlisted={Boolean(currentPlayer && watchlistIds.includes(currentPlayer.player_id))}
+                      watchlistGlow={watchlistGlow}
+                      onToggleWatchlist={async (playerId) => {
+                        try {
+                          const res = await emitAsync('watchlist:toggle', { playerId });
+                          if (Array.isArray(res?.playerIds)) setWatchlistIds(res.playerIds);
+                        } catch (err) {
+                          setErrorMsg(err.message);
+                        }
+                      }}
                     />
 
                     {/* Desktop BidDock right below Hero Stage */}
@@ -841,6 +945,25 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
         <PlayersModal
           roomPlayers={roomPlayers}
           currentSet={room.current_set}
+          currentPlayerId={room.current_player_id}
+          isSpectator={isSpectator}
+          watchlistIds={watchlistIds}
+          chimeEnabled={chimeEnabled}
+          onToggleChime={() => {
+            setChimeEnabled((prev) => {
+              const next = !prev;
+              localStorage.setItem('ipl_watchlist_chime', String(next));
+              return next;
+            });
+          }}
+          onToggleWatchlist={async (playerId) => {
+            try {
+              const res = await emitAsync('watchlist:toggle', { playerId });
+              if (Array.isArray(res?.playerIds)) setWatchlistIds(res.playerIds);
+            } catch (err) {
+              setErrorMsg(err.message);
+            }
+          }}
           onClose={() => setShowPlayersModal(false)}
         />
       )}

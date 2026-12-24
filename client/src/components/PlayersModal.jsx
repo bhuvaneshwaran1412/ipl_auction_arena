@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { X, Clock, CheckCircle2, XCircle, Search } from 'lucide-react';
+import { X, Clock, CheckCircle2, XCircle, Search, Star, Volume2, VolumeX } from 'lucide-react';
 import { formatLakhs } from '../utils/formatters.js';
 import { TEAM_MAP } from '../constants/teams.js';
 
@@ -20,7 +20,17 @@ const ROLE_FILTERS = [
   { id: 'Wicket-Keeper', label: 'WK' }
 ];
 
-export default function PlayersModal({ roomPlayers = [], currentSet, onClose }) {
+export default function PlayersModal({
+  roomPlayers = [],
+  currentSet,
+  currentPlayerId = null,
+  isSpectator = false,
+  watchlistIds = [],
+  onToggleWatchlist,
+  chimeEnabled = true,
+  onToggleChime,
+  onClose
+}) {
   const [tab, setTab] = useState('upcoming');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
@@ -28,8 +38,17 @@ export default function PlayersModal({ roomPlayers = [], currentSet, onClose }) 
   const upcomingList = roomPlayers.filter((p) => p.status === 'upcoming' || p.status === 'active');
   const soldList = roomPlayers.filter((p) => p.status === 'sold');
   const unsoldList = roomPlayers.filter((p) => p.status === 'unsold');
+  const watchlistSet = useMemo(() => new Set(watchlistIds), [watchlistIds]);
+  const watchlistPlayers = roomPlayers.filter((p) => watchlistSet.has(p.player_id));
 
-  const baseList = tab === 'upcoming' ? upcomingList : tab === 'sold' ? soldList : unsoldList;
+  const baseList =
+    tab === 'upcoming'
+      ? upcomingList
+      : tab === 'sold'
+      ? soldList
+      : tab === 'unsold'
+      ? unsoldList
+      : watchlistPlayers;
 
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -107,6 +126,23 @@ export default function PlayersModal({ roomPlayers = [], currentSet, onClose }) 
                 {unsoldList.length}
               </span>
             </button>
+
+            {!isSpectator && (
+              <button
+                onClick={() => setTab('watchlist')}
+                className={`touch-manipulation px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 transition ${
+                  tab === 'watchlist'
+                    ? 'bg-amber-500/20 text-amber-300 font-semibold border border-amber-400/40'
+                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Star className={`w-3.5 h-3.5 ${tab === 'watchlist' ? 'fill-amber-400 text-amber-400' : 'text-amber-400'}`} />
+                Watchlist
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px]">
+                  {watchlistPlayers.length}
+                </span>
+              </button>
+            )}
           </div>
 
           <button
@@ -147,6 +183,25 @@ export default function PlayersModal({ roomPlayers = [], currentSet, onClose }) 
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
+          {tab === 'watchlist' && !isSpectator && (
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <div className="text-amber-200">
+                <strong className="font-semibold">Private Watchlist</strong> · Only visible to you. Alerts fire once when bidding opens on a shortlisted player.
+              </div>
+              {onToggleChime && (
+                <button
+                  type="button"
+                  onClick={onToggleChime}
+                  className="touch-manipulation px-2.5 py-1 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[11px] font-medium flex items-center gap-1 shrink-0"
+                  title={chimeEnabled ? 'Mute watchlist chime' : 'Enable watchlist chime'}
+                >
+                  {chimeEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  {chimeEnabled ? 'Chime On' : 'Chime Muted'}
+                </button>
+              )}
+            </div>
+          )}
+
           {grouped.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-500">
               No matching players found.
@@ -199,13 +254,37 @@ export default function PlayersModal({ roomPlayers = [], currentSet, onClose }) 
                           </div>
                         </div>
 
-                        <div className="text-right shrink-0">
-                          <div className="font-display font-bold text-sm tabular-nums text-emerald-400">
-                            {p.status === 'sold' ? formatLakhs(p.sold_price) : formatLakhs(p.base_price)}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="text-right">
+                            <div className="font-display font-bold text-sm tabular-nums text-emerald-400">
+                              {p.status === 'sold' ? formatLakhs(p.sold_price) : formatLakhs(p.base_price)}
+                            </div>
+                            <div className="text-[10px] text-slate-500">
+                              {p.player_id === currentPlayerId
+                                ? 'Live Now'
+                                : p.status === 'sold'
+                                ? 'Sold'
+                                : p.status === 'unsold'
+                                ? 'Unsold'
+                                : 'Upcoming'}
+                            </div>
                           </div>
-                          <div className="text-[10px] text-slate-500">
-                            {p.status === 'sold' ? 'Sold' : 'Base'}
-                          </div>
+                          {!isSpectator && onToggleWatchlist && (
+                            <button
+                              type="button"
+                              onClick={() => onToggleWatchlist(p.player_id)}
+                              className="touch-manipulation p-1.5 rounded-md hover:bg-slate-800/50 transition"
+                              title={watchlistSet.has(p.player_id) ? 'Remove from watchlist' : 'Add to watchlist'}
+                            >
+                              <Star
+                                className={`w-4 h-4 ${
+                                  watchlistSet.has(p.player_id)
+                                    ? 'fill-amber-400 text-amber-400'
+                                    : 'text-slate-500 hover:text-amber-300'
+                                }`}
+                              />
+                            </button>
+                          )}
                         </div>
                       </div>
                     );

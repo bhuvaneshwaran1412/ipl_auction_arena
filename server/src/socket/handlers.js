@@ -168,6 +168,23 @@ export function registerSocketHandlers(io) {
       });
     }));
 
+    socket.on('watchlist:get', wrap(async () => {
+      const playerIds = await roomManager.getWatchlist({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId
+      });
+      return { playerIds };
+    }));
+
+    socket.on('watchlist:toggle', wrap(async ({ playerId }) => {
+      const playerIds = await roomManager.toggleWatchlist({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        playerId
+      });
+      return { playerIds };
+    }));
+
     socket.on('disconnect', async () => {
       const { roomCode, sessionId } = socket.data;
       if (roomCode && sessionId) {
