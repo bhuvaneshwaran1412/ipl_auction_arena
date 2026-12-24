@@ -17,6 +17,7 @@ import RoomSettingsModal from '../components/RoomSettingsModal.jsx';
 import ResultsView from '../components/ResultsView.jsx';
 import PlayersModal from '../components/PlayersModal.jsx';
 import PurseOverviewModal from '../components/PurseOverviewModal.jsx';
+import SaleOverlay from '../components/SaleOverlay.jsx';
 
 export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const { socket, connected, sessionId, username, setUsername, setActiveRoomCode, emitAsync } = useSocket();
@@ -35,8 +36,10 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const [recentBids, setRecentBids] = useState([]);
   const [copied, setCopied] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const [banner, setBanner] = useState(null);
+  const [saleOutcome, setSaleOutcome] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const saleTimerRef = useRef(null);
+  const seenSaleKeysRef = useRef(new Set());
   const [watchlistIds, setWatchlistIds] = useState([]);
   const [watchlistBanner, setWatchlistBanner] = useState(null);
   const [watchlistGlow, setWatchlistGlow] = useState(false);
@@ -76,6 +79,10 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     if (!socket) return;
 
     const onState = (newState) => {
+      if (newState?.room?.current_player_id) {
+        if (saleTimerRef.current) clearTimeout(saleTimerRef.current);
+        setSaleOutcome(null);
+      }
       setState((prev) => {
         if (prev?.room?.current_player_id !== newState?.room?.current_player_id) {
           setRecentBids([]);
@@ -92,20 +99,27 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
       setRecentBids((prev) => [...prev.slice(-2), { teamCode, amount }]);
     };
     const onSold = ({ player, teamCode, price }) => {
+      const key = `sold:${player?.id}:${teamCode}:${price}`;
+      if (seenSaleKeysRef.current.has(key)) return;
+      seenSaleKeysRef.current.add(key);
+
       play('sold');
       if (navigator.vibrate) navigator.vibrate([25, 40, 25]);
       setRecentBids([]);
-      setBanner({
-        type: 'sold',
-        text: `SOLD! ${player.name} to ${TEAM_MAP[teamCode]?.city} for ${formatLakhs(price)}`
-      });
-      setTimeout(() => setBanner(null), 2200);
+      setSaleOutcome({ type: 'sold', player, teamCode, price });
+      if (saleTimerRef.current) clearTimeout(saleTimerRef.current);
+      saleTimerRef.current = setTimeout(() => setSaleOutcome(null), 2000);
     };
     const onUnsold = ({ player }) => {
+      const key = `unsold:${player?.id}:${Date.now().toString().slice(0, -3)}`;
+      if (seenSaleKeysRef.current.has(key)) return;
+      seenSaleKeysRef.current.add(key);
+
       play('unsold');
       setRecentBids([]);
-      setBanner({ type: 'unsold', text: `UNSOLD — ${player.name}` });
-      setTimeout(() => setBanner(null), 2200);
+      setSaleOutcome({ type: 'unsold', player });
+      if (saleTimerRef.current) clearTimeout(saleTimerRef.current);
+      saleTimerRef.current = setTimeout(() => setSaleOutcome(null), 1900);
     };
     const onStarted = () => play('start');
     const onEnded = () => play('end');
@@ -196,7 +210,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   useEffect(() => {
     const cp = state?.currentPlayer;
     const rm = state?.room;
-    if (!cp || !rm || rm.status !== 'live' || !currentTeamCodeForWl) {
+    if (!cp || !rm || rm.status !== 'live' || !currentTeamCodeForWl || saleOutcome) {
       setWatchlistBanner(null);
       setWatchlistGlow(false);
       return;
@@ -237,7 +251,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
       setWatchlistBanner((prev) => (prev?.key === roundKey ? null : prev));
     }, 3000);
     return () => clearTimeout(t);
-  }, [state?.currentPlayer?.player_id, state?.room?.status, state?.room?.auction_phase, currentTeamCodeForWl, watchlistIds, roomCode, chimeEnabled]);
+  }, [state?.currentPlayer?.player_id, state?.room?.status, state?.room?.auction_phase, currentTeamCodeForWl, watchlistIds, roomCode, chimeEnabled, saleOutcome]);
 
   useEffect(() => {
     if (!onRegisterBack) return;
@@ -733,18 +747,6 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
               {isLiveOrPaused && (
                 <>
                   <div className="shrink-0 space-y-2">
-                    {banner && (
-                      <div
-                        className={`rounded-lg px-3 py-1.5 text-center font-display font-bold text-sm shadow-sm ${
-                          banner.type === 'sold'
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'bg-slate-800 text-slate-200'
-                        }`}
-                      >
-                        {banner.text}
-                      </div>
-                    )}
-
                     {watchlistBanner && (
                       <button
                         type="button"
@@ -1005,6 +1007,14 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
           onClose={() => setShowPurseModal(false)}
         />
       )}
+
+      <SaleOverlay
+        outcome={saleOutcome}
+        onSkip={() => {
+          if (saleTimerRef.current) clearTimeout(saleTimerRef.current);
+          setSaleOutcome(null);
+        }}
+      />
 
       {showClaimTeam && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
