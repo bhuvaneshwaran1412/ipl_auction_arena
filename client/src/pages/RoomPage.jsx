@@ -452,7 +452,8 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     const awardsModalOpen = syncedAwardsOpen || localAwardsStep !== null;
 
     return (
-      <div className="max-w-6xl mx-auto px-3 sm:px-5 py-4 space-y-4 animate-enter">
+      <>
+        <div className="max-w-6xl mx-auto px-3 sm:px-5 py-4 space-y-4 animate-enter">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800/80">
           <div className="flex items-center gap-2">
             <span className="font-mono font-semibold text-xs text-cyan-400">#{room.code}</span>
@@ -553,30 +554,31 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
             />
           </div>
         </div>
-
-        {awardsModalOpen && (
-          <AwardsModal
-            awards={awardsData}
-            step={syncedAwardsOpen ? (room.awards_state?.step ?? 0) : localAwardsStep}
-            isEffectiveHost={isEffectiveHost}
-            localMode={!syncedAwardsOpen}
-            onNext={() => {
-              if (syncedAwardsOpen && isEffectiveHost) {
-                handleAction('awards:control', { action: 'next' });
-              } else {
-                setLocalAwardsStep((s) => Math.min(awardsData.length, (s ?? 0) + 1));
-              }
-            }}
-            onClose={() => {
-              if (syncedAwardsOpen && isEffectiveHost) {
-                handleAction('awards:control', { action: 'close' });
-              } else {
-                setLocalAwardsStep(null);
-              }
-            }}
-          />
-        )}
       </div>
+
+      {awardsModalOpen && (
+        <AwardsModal
+          awards={awardsData}
+          step={syncedAwardsOpen ? (room.awards_state?.step ?? 0) : localAwardsStep}
+          isEffectiveHost={isEffectiveHost}
+          localMode={!syncedAwardsOpen}
+          onNext={() => {
+            if (syncedAwardsOpen && isEffectiveHost) {
+              handleAction('awards:control', { action: 'next' });
+            } else {
+              setLocalAwardsStep((s) => Math.min(awardsData.length, (s ?? 0) + 1));
+            }
+          }}
+          onClose={() => {
+            if (syncedAwardsOpen && isEffectiveHost) {
+              handleAction('awards:control', { action: 'close' });
+            } else {
+              setLocalAwardsStep(null);
+            }
+          }}
+        />
+      )}
+    </>
     );
   }
 

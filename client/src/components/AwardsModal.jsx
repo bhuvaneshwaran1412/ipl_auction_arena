@@ -21,7 +21,7 @@ export default function AwardsModal({
 }) {
   if (!awards || awards.length === 0) {
     return (
-      <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center pt-12 sm:pt-20 p-4">
         <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0D1526] p-5 text-center space-y-3">
           <Trophy className="w-8 h-8 text-amber-400 mx-auto" />
           <h3 className="font-display font-bold text-lg text-white">No Awards Available</h3>
@@ -46,7 +46,7 @@ export default function AwardsModal({
   const accentColor = leadWinner?.color || '#22d3ee';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center pt-10 sm:pt-16 p-3 sm:p-4 overflow-y-auto">
       <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-700/80 bg-[#0D1526] p-4 sm:p-5 shadow-2xl space-y-4">
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
           <div className="flex items-center gap-2">

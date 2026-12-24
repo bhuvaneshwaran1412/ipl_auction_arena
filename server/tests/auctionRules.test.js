@@ -53,15 +53,26 @@ test('validateBid supports jump hikes and enforces overseas/reserve limits', () 
   assert.equal(reserveRes.valid, false);
   assert.match(reserveRes.reason, /reserve/i);
 
-  // Valid jump hike (+5 Cr = 500L -> 700L total)
+  // Valid jump hike (+3 Cr = 300L -> 500L total)
   const hikeRes = validateBid({
     room: baseRoom,
     team: { team_code: 'RCB', remaining_purse: 12000 },
     squadPlayers: [],
     currentPlayer: { base_price: 200, is_overseas: false },
-    bidAmount: 700
+    bidAmount: 500
   });
   assert.equal(hikeRes.valid, true);
+
+  // Max player cap enforced on validateBid
+  const cappedRes = validateBid({
+    room: { ...baseRoom, settings: { minSquad: 18, maxSquad: 25, maxPlayerPrice: 2500 } },
+    team: { team_code: 'RCB', remaining_purse: 12000 },
+    squadPlayers: [],
+    currentPlayer: { base_price: 200, is_overseas: false },
+    bidAmount: 2600
+  });
+  assert.equal(cappedRes.valid, false);
+  assert.match(cappedRes.reason, /max player cap/i);
 });
 
 test('validateTrade allows post-auction results trading, enforces player exchange on both sides, and checks limits', () => {
@@ -69,7 +80,7 @@ test('validateTrade allows post-auction results trading, enforces player exchang
   const resultsRoom = {
     status: 'results',
     cleanup_at: new Date(Date.now() + 5 * 60_000).toISOString(),
-    settings: { minSquad: 0, maxSquad: 25 }
+    settings: { minSquad: 0, maxSquad: 25, maxPlayerPrice: 2500 }
   };
 
   // Pure no-player cash gift blocked
