@@ -17,7 +17,8 @@ export const pool = new Pool({
   ssl: isProduction ? { rejectUnauthorized: false } : false,
   max: 15,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 10000
+  connectionTimeoutMillis: 10000,
+  statement_timeout: 15000
 });
 
 pool.on('error', (err) => {

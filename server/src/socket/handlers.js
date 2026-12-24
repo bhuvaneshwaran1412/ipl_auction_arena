@@ -14,6 +14,11 @@ export function createReactionLimiter({ maxPerSec = 5, windowMs = 1000 } = {}) {
       }
       recent.push(now);
       buckets.set(userKey, recent);
+      if (buckets.size > 1000) {
+        for (const [k, times] of buckets.entries()) {
+          if (times.every((t) => now - t >= windowMs)) buckets.delete(k);
+        }
+      }
       return true;
     },
     clear(userKey) {
@@ -245,6 +250,7 @@ export function registerSocketHandlers(io) {
     socket.on('disconnect', async () => {
       const { roomCode, sessionId } = socket.data;
       if (roomCode && sessionId) {
+        reactionLimiter.clear(`${roomCode}:${sessionId}`);
         try {
           const remaining = await io.in(roomCode).fetchSockets();
           const stillConnected = remaining.some((s) => s.data.sessionId === sessionId);

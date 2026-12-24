@@ -51,12 +51,16 @@ class RoomManager {
     const next = new Promise((resolve) => {
       release = resolve;
     });
-    this.locks.set(roomCode, prev.then(() => next));
+    const tail = prev.then(() => next);
+    this.locks.set(roomCode, tail);
     await prev;
     try {
       return await fn();
     } finally {
       release();
+      if (this.locks.get(roomCode) === tail) {
+        this.locks.delete(roomCode);
+      }
     }
   }
 
@@ -340,8 +344,11 @@ class RoomManager {
         await this.addSystemMessage(room.id, `${cleanName} joined the room.`);
       }
 
-      await this.broadcastState(code);
-      return this.getRoomState(code);
+      const state = await this.getRoomState(code);
+      if (this.io && state) {
+        this.io.to(code).emit('room:state', state);
+      }
+      return state;
     });
   }
 
@@ -425,6 +432,7 @@ class RoomManager {
   async deleteRoom(roomCode) {
     const code = roomCode.toUpperCase();
     this.clearAllTimers(code);
+    this.pausedRemainingMs.delete(code);
     await query('DELETE FROM rooms WHERE code = $1', [code]);
     if (this.io) {
       this.io.to(code).emit('room:deleted', { message: 'Room has been closed and deleted.' });

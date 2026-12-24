@@ -181,6 +181,12 @@ CREATE TABLE IF NOT EXISTS backup_runs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_participants_room_session ON participants (room_id, session_id);
+CREATE INDEX IF NOT EXISTS idx_room_players_room_status ON room_players (room_id, status);
+CREATE INDEX IF NOT EXISTS idx_room_teams_room_code ON room_teams (room_id, team_code);
+CREATE INDEX IF NOT EXISTS idx_trades_room_status ON trades (room_id, status);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_room_created ON chat_messages (room_id, created_at DESC);
+
 CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms(code);
 CREATE INDEX IF NOT EXISTS idx_rooms_type_status ON rooms(type, status);
 CREATE INDEX IF NOT EXISTS idx_participants_room_session ON participants(room_id, session_id);
