@@ -35,7 +35,9 @@ export default function PlayersModal({
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
 
-  const upcomingList = roomPlayers.filter((p) => p.status === 'upcoming' || p.status === 'active');
+  const upcomingList = roomPlayers.filter(
+    (p) => p.status === 'upcoming' && p.player_id !== currentPlayerId
+  );
   const soldList = roomPlayers.filter((p) => p.status === 'sold');
   const unsoldList = roomPlayers.filter((p) => p.status === 'unsold');
   const watchlistSet = useMemo(() => new Set(watchlistIds), [watchlistIds]);

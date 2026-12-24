@@ -179,7 +179,7 @@ class RoomManager {
       }
       const s = setsMap.get(p.set_name);
       s.total++;
-      if (p.status === 'upcoming' || p.status === 'active') s.upcoming++;
+      if (p.status === 'upcoming') s.upcoming++;
       else if (p.status === 'sold') s.sold++;
       else if (p.status === 'unsold') s.unsold++;
     }
