@@ -128,14 +128,13 @@ class RoomManager {
       query(`
         SELECT
           rp.id AS room_player_id, rp.player_id, rp.status, rp.team_code, rp.sold_price, rp.available_for_trade, rp.sold_at,
-          rp.auction_order,
           p.name, p.set_name, p.set_order, p.player_order, p.is_accelerated, p.base_price,
           p.nationality, p.country_code, p.is_overseas, p.role, p.batting_hand, p.bowling_style, p.image_url,
           p.tier, p.score
         FROM room_players rp
         JOIN players p ON p.id = rp.player_id
         WHERE rp.room_id = $1
-        ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
+        ORDER BY p.set_order ASC, p.player_order ASC
       `, [room.id]),
       query(
         `SELECT t.*,
