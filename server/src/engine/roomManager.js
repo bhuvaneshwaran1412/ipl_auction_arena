@@ -2,6 +2,7 @@ import { customAlphabet } from 'nanoid';
 import { randomInt, randomUUID } from 'crypto';
 import { pool, query, withTransaction } from '../db/pool.js';
 import { AUCTION_CONSTANTS, TEAM_MAP, TEAMS } from '../constants/teams.js';
+import { computeRoomAwards } from './awards.js';
 import {
   calculateTradeSettlement,
   getNextBidAmount,
@@ -964,7 +965,9 @@ class RoomManager {
           const price = room.current_bid;
 
           const rpUpd = await client.query(
-            `UPDATE room_players SET status = 'sold', team_code = $1, sold_price = $2, sold_at = NOW()
+            `UPDATE room_players
+             SET status = 'sold', team_code = $1, original_buyer_team_code = COALESCE(original_buyer_team_code, $1),
+                 sold_price = $2, sold_at = NOW()
              WHERE room_id = $3 AND player_id = $4 AND status = 'active'
              RETURNING id`,
             [winnerCode, price, room.id, player.id]
@@ -1101,6 +1104,45 @@ class RoomManager {
   async _finishToResults(room) {
     this.clearAllTimers(room.code);
     const cleanupAt = new Date(Date.now() + AUCTION_CONSTANTS.RESULTS_RETENTION_MS);
+
+    const [salesRes, bidsRes, teamsRes, countsRes] = await Promise.all([
+      query(
+        `SELECT rp.player_id, rp.sold_price, p.name, p.tier, p.score,
+                COALESCE(rp.original_buyer_team_code, (
+                  SELECT b.team_code FROM bids b WHERE b.room_id = rp.room_id AND b.player_id = rp.player_id
+                  ORDER BY b.amount DESC, b.id DESC LIMIT 1
+                ), rp.team_code) AS buyer_team_code
+         FROM room_players rp
+         JOIN players p ON p.id = rp.player_id
+         WHERE rp.room_id = $1 AND rp.status = 'sold'`,
+        [room.id]
+      ),
+      query(
+        `SELECT b.player_id, b.team_code, b.amount, p.name AS player_name
+         FROM bids b
+         JOIN players p ON p.id = b.player_id
+         WHERE b.room_id = $1
+         ORDER BY b.id ASC`,
+        [room.id]
+      ),
+      query('SELECT * FROM room_teams WHERE room_id = $1', [room.id]),
+      query(
+        "SELECT team_code, COUNT(*)::int AS cnt FROM room_players WHERE room_id = $1 AND status = 'sold' GROUP BY team_code",
+        [room.id]
+      )
+    ]);
+
+    const squadCounts = Object.fromEntries(countsRes.rows.map((r) => [r.team_code, r.cnt]));
+    const teamsAtEnd = teamsRes.rows.map((t) => ({ ...t, squadCount: squadCounts[t.team_code] || 0 }));
+    const minSquad = room.settings?.minSquad ?? AUCTION_CONSTANTS.DEFAULT_MIN_SQUAD;
+    const awardsData = computeRoomAwards({
+      sales: salesRes.rows,
+      bids: bidsRes.rows,
+      teamsAtEnd,
+      minSquad
+    });
+    const awardsState = { open: false, step: 0, shownOnce: false };
+
     await query(
       `UPDATE rooms SET
         status = 'results',
@@ -1108,9 +1150,12 @@ class RoomManager {
         current_bid = 0,
         highest_bidder_team_code = NULL,
         phase_ends_at = NULL,
-        cleanup_at = $1
-       WHERE id = $2`,
-      [cleanupAt, room.id]
+        paused_remaining_ms = NULL,
+        cleanup_at = $1,
+        awards_data = $2,
+        awards_state = $3
+       WHERE id = $4`,
+      [cleanupAt, JSON.stringify(awardsData), JSON.stringify(awardsState), room.id]
     );
     await this.addSystemMessage(room.id, 'Auction ended! Results will remain available for 10 minutes.');
 
@@ -1121,6 +1166,34 @@ class RoomManager {
 
     if (this.io) this.io.to(room.code).emit('auction:ended');
     await this.broadcastState(room.code);
+  }
+
+  async controlAwards({ roomCode, sessionId, action }) {
+    const code = roomCode.toUpperCase();
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room || room.status !== 'results') throw new Error('Awards are available after auction ends.');
+      if (!this.isEffectiveHost(room, sessionId)) {
+        throw new Error('Only the main host can control awards presentation.');
+      }
+
+      const awards = Array.isArray(room.awards_data) ? room.awards_data : [];
+      const cur = room.awards_state || { open: false, step: 0, shownOnce: false };
+      let nextState = { ...cur };
+
+      if (action === 'open') {
+        nextState = { open: true, step: 0, shownOnce: true };
+      } else if (action === 'next') {
+        nextState = { ...cur, open: true, step: Math.min(awards.length, Number(cur.step || 0) + 1), shownOnce: true };
+      } else if (action === 'close') {
+        nextState = { ...cur, open: false };
+      } else {
+        throw new Error('Unknown awards action.');
+      }
+
+      await query('UPDATE rooms SET awards_state = $1 WHERE id = $2', [JSON.stringify(nextState), room.id]);
+      await this.broadcastState(code);
+    });
   }
 
   async restartBid({ roomCode, sessionId }) {

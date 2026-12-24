@@ -515,6 +515,10 @@ test('Phase 1: getRoomState returns consistent Purse Left, Net Spent (120 Cr - L
   const ctx = await setupRoom();
   try {
     await query(
+      `UPDATE room_players SET status = 'active' WHERE room_id = $1 AND player_id = $2`,
+      [ctx.roomId, ctx.osIds[0]]
+    );
+    await query(
       `UPDATE rooms SET current_player_id = $1, current_bid = 1000, highest_bidder_team_code = 'CSK', status = 'live' WHERE id = $2`,
       [ctx.osIds[0], ctx.roomId]
     );

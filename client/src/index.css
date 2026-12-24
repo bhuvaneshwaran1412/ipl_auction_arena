@@ -113,12 +113,34 @@ html:not(.dark) .arena-backdrop {
   will-change: transform, opacity;
 }
 
+@keyframes award-title-drop {
+  0% { opacity: 0; transform: translate3d(0, -18px, 0) scale(0.95); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes award-card-flip {
+  0% { opacity: 0; transform: perspective(700px) rotateY(88deg) scale(0.94); }
+  100% { opacity: 1; transform: perspective(700px) rotateY(0deg) scale(1); }
+}
+
+.animate-award-title {
+  animation: award-title-drop 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-award-flip {
+  animation: award-card-flip 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.5s both;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-hammer-swing,
   .animate-stamp-slam,
   .animate-card-shake,
   .animate-confetti,
-  .animate-emoji-float {
+  .animate-emoji-float,
+  .animate-award-title,
+  .animate-award-flip {
     animation: none !important;
   }
 }

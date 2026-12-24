@@ -42,11 +42,15 @@ CREATE TABLE IF NOT EXISTS rooms (
   cleanup_at TIMESTAMPTZ,
   set_order_list JSONB,
   paused_remaining_ms INTEGER,
+  awards_data JSONB,
+  awards_state JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS set_order_list JSONB;
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS paused_remaining_ms INTEGER;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS awards_data JSONB;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS awards_state JSONB;
 
 CREATE TABLE IF NOT EXISTS participants (
   id SERIAL PRIMARY KEY,
@@ -78,10 +82,13 @@ CREATE TABLE IF NOT EXISTS room_players (
   status TEXT NOT NULL DEFAULT 'upcoming' CHECK (status IN ('upcoming', 'active', 'sold', 'unsold')),
   team_code TEXT,
   sold_price INTEGER,
+  original_buyer_team_code TEXT,
   available_for_trade BOOLEAN NOT NULL DEFAULT FALSE,
   sold_at TIMESTAMPTZ,
   UNIQUE (room_id, player_id)
 );
+
+ALTER TABLE room_players ADD COLUMN IF NOT EXISTS original_buyer_team_code TEXT;
 
 CREATE TABLE IF NOT EXISTS trades (
   id SERIAL PRIMARY KEY,

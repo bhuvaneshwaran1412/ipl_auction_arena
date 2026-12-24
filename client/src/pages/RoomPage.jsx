@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Copy, Check, Settings, Play, Pause, Square, Gavel,
-  Users, ArrowLeftRight, MessageSquare, ShieldAlert, XCircle, Layers, Share2, RotateCcw, ArrowLeft, X, Star
+  Users, ArrowLeftRight, MessageSquare, ShieldAlert, XCircle, Layers, Share2, RotateCcw, ArrowLeft, X, Star, Trophy
 } from 'lucide-react';
 import { useSocket } from '../context/SocketContext.jsx';
 import { useSound } from '../context/SoundContext.jsx';
@@ -18,6 +18,7 @@ import ResultsView from '../components/ResultsView.jsx';
 import PlayersModal from '../components/PlayersModal.jsx';
 import PurseOverviewModal from '../components/PurseOverviewModal.jsx';
 import SaleOverlay from '../components/SaleOverlay.jsx';
+import AwardsModal from '../components/AwardsModal.jsx';
 
 export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const { socket, connected, sessionId, username, setUsername, setActiveRoomCode, emitAsync } = useSocket();
@@ -46,6 +47,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const [chimeEnabled, setChimeEnabled] = useState(() => localStorage.getItem('ipl_watchlist_chime') !== 'false');
   const [reactions, setReactions] = useState([]);
   const [reactionsMuted, setReactionsMuted] = useState(() => localStorage.getItem('ipl_reactions_muted') === 'true');
+  const [localAwardsStep, setLocalAwardsStep] = useState(null);
   const lastTickRef = useRef(-1);
 
   useEffect(() => {
@@ -406,6 +408,10 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const pendingTradesForMe = trades.filter((tr) => tr.status === 'pending' && tr.target_team === myTeamCode).length;
 
   if (room.status === 'results') {
+    const awardsData = room.awards_data || [];
+    const syncedAwardsOpen = Boolean(room.awards_state?.open);
+    const awardsModalOpen = syncedAwardsOpen || localAwardsStep !== null;
+
     return (
       <div className="max-w-6xl mx-auto px-3 sm:px-5 py-4 space-y-4 animate-enter">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800/80">
@@ -414,6 +420,26 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
             <span className="text-xs text-slate-400">Post-Auction Results & Trading</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
+            {isEffectiveHost && (
+              <button
+                type="button"
+                onClick={() => handleAction('awards:control', { action: 'open' })}
+                className="touch-manipulation px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                {room.awards_state?.shownOnce ? 'View Awards' : 'Show Awards'}
+              </button>
+            )}
+            {!isEffectiveHost && room.awards_state?.shownOnce && (
+              <button
+                type="button"
+                onClick={() => setLocalAwardsStep(awardsData.length)}
+                className="touch-manipulation px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition"
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                View Awards
+              </button>
+            )}
             {[
               { id: 'results', label: 'Final Squads' },
               { id: 'trades', label: 'Trade Board', badge: pendingTradesForMe },
@@ -476,6 +502,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
               <ChatFeed
                 messages={chatMessages}
                 onSend={(message) => handleAction('chat:send', { message })}
+                {...chatReactionProps}
               />
             )}
           </div>
@@ -483,9 +510,33 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
             <ChatFeed
               messages={chatMessages}
               onSend={(message) => handleAction('chat:send', { message })}
+              {...chatReactionProps}
             />
           </div>
         </div>
+
+        {awardsModalOpen && (
+          <AwardsModal
+            awards={awardsData}
+            step={syncedAwardsOpen ? (room.awards_state?.step ?? 0) : localAwardsStep}
+            isEffectiveHost={isEffectiveHost}
+            localMode={!syncedAwardsOpen}
+            onNext={() => {
+              if (syncedAwardsOpen && isEffectiveHost) {
+                handleAction('awards:control', { action: 'next' });
+              } else {
+                setLocalAwardsStep((s) => Math.min(awardsData.length, (s ?? 0) + 1));
+              }
+            }}
+            onClose={() => {
+              if (syncedAwardsOpen && isEffectiveHost) {
+                handleAction('awards:control', { action: 'close' });
+              } else {
+                setLocalAwardsStep(null);
+              }
+            }}
+          />
+        )}
       </div>
     );
   }

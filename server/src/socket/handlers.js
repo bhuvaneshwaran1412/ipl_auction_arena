@@ -208,6 +208,14 @@ export function registerSocketHandlers(io) {
       return { playerIds };
     }));
 
+    socket.on('awards:control', wrap(async ({ action }) => {
+      await roomManager.controlAwards({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        action
+      });
+    }));
+
     socket.on('reaction:send', ({ emoji } = {}, cb) => {
       const { roomCode, sessionId } = socket.data;
       if (!roomCode || !sessionId) {
