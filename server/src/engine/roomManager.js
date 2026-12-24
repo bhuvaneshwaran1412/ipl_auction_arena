@@ -284,6 +284,9 @@ class RoomManager {
         [room.id]
       );
 
+      // Phase 9: Delete chat messages older than 7 days only when a new room is created
+      await client.query("DELETE FROM chat_messages WHERE created_at < NOW() - INTERVAL '7 days'");
+
       await this.addSystemMessage(room.id, `${cleanName} created the room.`, client);
     });
 
