@@ -4,6 +4,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { Server } from 'socket.io';
 import roomsRouter from './routes/rooms.js';
+import adminBackupRouter from './routes/adminBackup.js';
 import { registerSocketHandlers } from './socket/handlers.js';
 import { roomManager } from './engine/roomManager.js';
 import { runMigrations } from './db/migrate.js';
@@ -30,9 +31,15 @@ app.use(cors({
   },
   credentials: true
 }));
-app.use(express.json());
+app.use(express.json({ limit: '25mb' }));
 
-app.use('/api', roomsRouter);
+app.use('/api/admin/backups', adminBackupRouter);
+app.use('/api', (req, res, next) => {
+  if (roomManager.isRestoring && req.path !== '/health') {
+    return res.status(503).json({ error: 'Database restore in progress. Please retry in a few seconds.' });
+  }
+  next();
+}, roomsRouter);
 
 const io = new Server(server, {
   cors: {

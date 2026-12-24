@@ -35,6 +35,9 @@ export function registerSocketHandlers(io) {
 
     const wrap = (fn) => async (payload = {}, cb) => {
       try {
+        if (roomManager.isRestoring) {
+          throw new Error('Database restore in progress. Please wait.');
+        }
         const result = await fn(payload);
         if (typeof cb === 'function') cb({ ok: true, data: result });
       } catch (err) {

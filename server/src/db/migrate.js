@@ -168,6 +168,19 @@ CREATE TABLE IF NOT EXISTS watchlists (
   UNIQUE (room_id, team_code, player_id)
 );
 
+CREATE TABLE IF NOT EXISTS backup_runs (
+  id SERIAL PRIMARY KEY,
+  trigger_type TEXT NOT NULL CHECK (trigger_type IN ('auto', 'manual', 'restore')),
+  status TEXT NOT NULL CHECK (status IN ('running', 'success', 'failed', 'skipped')),
+  filename TEXT,
+  storage_target TEXT NOT NULL DEFAULT 'local_external',
+  checksum_sha256 TEXT,
+  size_bytes INTEGER,
+  error_message TEXT,
+  verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms(code);
 CREATE INDEX IF NOT EXISTS idx_rooms_type_status ON rooms(type, status);
 CREATE INDEX IF NOT EXISTS idx_participants_room_session ON participants(room_id, session_id);
