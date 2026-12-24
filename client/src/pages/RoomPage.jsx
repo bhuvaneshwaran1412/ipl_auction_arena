@@ -41,6 +41,8 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const [watchlistBanner, setWatchlistBanner] = useState(null);
   const [watchlistGlow, setWatchlistGlow] = useState(false);
   const [chimeEnabled, setChimeEnabled] = useState(() => localStorage.getItem('ipl_watchlist_chime') !== 'false');
+  const [reactions, setReactions] = useState([]);
+  const [reactionsMuted, setReactionsMuted] = useState(() => localStorage.getItem('ipl_reactions_muted') === 'true');
   const lastTickRef = useRef(-1);
 
   useEffect(() => {
@@ -120,6 +122,13 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
       alert(message || 'Room has been closed.');
       onLeaveRoom();
     };
+    const onReaction = (item) => {
+      if (!item?.id) return;
+      setReactions((prev) => [...prev.slice(-29), item]);
+      setTimeout(() => {
+        setReactions((prev) => prev.filter((r) => r.id !== item.id));
+      }, 2050);
+    };
 
     socket.on('room:state', onState);
     socket.on('chat:message', onChat);
@@ -131,6 +140,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     socket.on('auction:bidRestarted', onBidRestarted);
     socket.on('participant:kicked', onKicked);
     socket.on('room:deleted', onDeleted);
+    socket.on('reaction:burst', onReaction);
 
     return () => {
       socket.off('room:state', onState);
@@ -143,6 +153,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
       socket.off('auction:bidRestarted', onBidRestarted);
       socket.off('participant:kicked', onKicked);
       socket.off('room:deleted', onDeleted);
+      socket.off('reaction:burst', onReaction);
     };
   }, [socket, sessionId, play]);
 
@@ -288,6 +299,21 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
       }
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const toggleReactionsMute = () => {
+    setReactionsMuted((prev) => {
+      const next = !prev;
+      localStorage.setItem('ipl_reactions_muted', String(next));
+      return next;
+    });
+  };
+
+  const chatReactionProps = {
+    reactions,
+    reactionsMuted,
+    onToggleReactionsMute: toggleReactionsMute,
+    onSendReaction: (emoji) => handleAction('reaction:send', { emoji })
   };
 
   const handleAction = async (event, payload = {}) => {
@@ -803,6 +829,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                           compact
                           messages={chatMessages}
                           onSend={(message) => handleAction('chat:send', { message })}
+                          {...chatReactionProps}
                         />
                       )}
                       {mobileSubTab === 'squads' && (
@@ -909,6 +936,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
             <ChatFeed
               messages={chatMessages}
               onSend={(message) => handleAction('chat:send', { message })}
+              {...chatReactionProps}
             />
           )}
 
@@ -929,6 +957,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
           <ChatFeed
             messages={chatMessages}
             onSend={(message) => handleAction('chat:send', { message })}
+            {...chatReactionProps}
           />
         </div>
       </div>

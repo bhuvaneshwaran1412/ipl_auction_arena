@@ -1,7 +1,30 @@
 import { roomManager } from '../engine/roomManager.js';
 
+export const ALLOWED_REACTIONS = new Set(['🔥', '👏', '😂', '😱', '💸', '❤️']);
+
+export function createReactionLimiter({ maxPerSec = 5, windowMs = 1000 } = {}) {
+  const buckets = new Map();
+  return {
+    allow(userKey, now = Date.now()) {
+      const prev = buckets.get(userKey) || [];
+      const recent = prev.filter((t) => now - t < windowMs);
+      if (recent.length >= maxPerSec) {
+        buckets.set(userKey, recent);
+        return false;
+      }
+      recent.push(now);
+      buckets.set(userKey, recent);
+      return true;
+    },
+    clear(userKey) {
+      buckets.delete(userKey);
+    }
+  };
+}
+
 export function registerSocketHandlers(io) {
   roomManager.setIO(io);
+  const reactionLimiter = createReactionLimiter({ maxPerSec: 5, windowMs: 1000 });
 
   io.on('connection', (socket) => {
     const emitError = (cb, err) => {
@@ -184,6 +207,29 @@ export function registerSocketHandlers(io) {
       });
       return { playerIds };
     }));
+
+    socket.on('reaction:send', ({ emoji } = {}, cb) => {
+      const { roomCode, sessionId } = socket.data;
+      if (!roomCode || !sessionId) {
+        if (typeof cb === 'function') cb({ ok: false, error: 'Join a room first.' });
+        return;
+      }
+      if (!ALLOWED_REACTIONS.has(emoji)) {
+        if (typeof cb === 'function') cb({ ok: false, error: 'Unsupported reaction.' });
+        return;
+      }
+      const key = `${roomCode}:${sessionId}`;
+      if (!reactionLimiter.allow(key)) {
+        if (typeof cb === 'function') cb({ ok: false, error: 'Reaction rate limit exceeded (max 5/sec).' });
+        return;
+      }
+      io.to(roomCode).emit('reaction:burst', {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        emoji,
+        drift: Math.round((Math.random() - 0.5) * 44)
+      });
+      if (typeof cb === 'function') cb({ ok: true });
+    });
 
     socket.on('disconnect', async () => {
       const { roomCode, sessionId } = socket.data;

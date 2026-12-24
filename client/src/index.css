@@ -41,3 +41,27 @@ html:not(.dark) .arena-backdrop {
 .animate-enter {
   animation: fade-slide-in 0.18s ease-out both;
 }
+
+@keyframes emoji-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.7);
+  }
+  15% {
+    opacity: 1;
+    transform: translate3d(calc(var(--drift, 14px) * 0.4), -32px, 0) scale(1.08);
+  }
+  55% {
+    opacity: 0.95;
+    transform: translate3d(calc(var(--drift, 14px) * -0.6), -110px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift, 14px), -190px, 0) scale(0.92);
+  }
+}
+
+.animate-emoji-float {
+  animation: emoji-float 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}

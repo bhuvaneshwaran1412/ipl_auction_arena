@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { Send } from 'lucide-react';
+import { Send, Smile, Eye, EyeOff } from 'lucide-react';
 import { TEAM_MAP } from '../constants/teams.js';
 
-export default function ChatFeed({ messages = [], onSend, compact = false }) {
+const REACTION_EMOJIS = ['🔥', '👏', '😂', '😱', '💸', '❤️'];
+
+export default function ChatFeed({
+  messages = [],
+  onSend,
+  compact = false,
+  reactions = [],
+  reactionsMuted = false,
+  onToggleReactionsMute,
+  onSendReaction
+}) {
   const [text, setText] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const listRef = useRef(null);
 
   // Keep only the latest 50 messages so mobile feed never bloats or lags
@@ -24,12 +35,30 @@ export default function ChatFeed({ messages = [], onSend, compact = false }) {
 
   return (
     <div
-      className={`flex flex-col overflow-hidden ${
+      className={`relative flex flex-col ${
         compact
           ? 'h-full min-h-0 max-h-[38dvh]'
           : 'h-full min-h-[300px] max-h-[500px] rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0D1526]'
       }`}
     >
+      {/* Floating live emojis rising from the bottom-right circle */}
+      {!reactionsMuted && reactions.length > 0 && (
+        <div
+          className="pointer-events-none absolute right-5 bottom-14 w-24 h-52 overflow-visible z-20"
+          aria-hidden="true"
+        >
+          {reactions.map((r) => (
+            <span
+              key={r.id}
+              style={{ '--drift': `${r.drift || 0}px` }}
+              className="pointer-events-none absolute bottom-0 right-1 text-2xl select-none animate-emoji-float"
+            >
+              {r.emoji}
+            </span>
+          ))}
+        </div>
+      )}
+
       <div
         ref={listRef}
         className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-1.5 text-xs sm:text-sm"
@@ -84,9 +113,54 @@ export default function ChatFeed({ messages = [], onSend, compact = false }) {
         )}
       </div>
 
+      {/* Round Reaction Trigger & Mute Toggle above chat input (never overlaps BidDock) */}
+      {onSendReaction && (
+        <div className="absolute right-2.5 bottom-12 z-20 flex flex-col items-end gap-1.5">
+          {pickerOpen && (
+            <div className="flex items-center gap-1 rounded-full border border-slate-300 dark:border-slate-700 bg-white/95 dark:bg-[#0D1526]/95 px-2 py-1 shadow-lg backdrop-blur-sm">
+              {REACTION_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => onSendReaction(emoji)}
+                  className="touch-manipulation w-7 h-7 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-90 flex items-center justify-center text-base transition-transform"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center gap-1">
+            {onToggleReactionsMute && (
+              <button
+                type="button"
+                onClick={onToggleReactionsMute}
+                className="touch-manipulation w-7 h-7 rounded-full border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-[#080F1D]/90 text-slate-400 hover:text-white flex items-center justify-center shadow-sm"
+                title={reactionsMuted ? 'Show live reactions' : 'Mute live reactions'}
+              >
+                {reactionsMuted ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPickerOpen((v) => !v)}
+              className={`touch-manipulation w-9 h-9 rounded-full border shadow-md flex items-center justify-center transition ${
+                pickerOpen
+                  ? 'border-cyan-400 bg-cyan-400 text-slate-950'
+                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-[#131E36] text-amber-400 hover:border-cyan-400'
+              }`}
+              title="Emoji reactions"
+              aria-label="Emoji reactions"
+            >
+              <Smile className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
-        className="px-2.5 py-2 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-[#080F1D] flex gap-2 shrink-0"
+        className="px-2.5 py-2 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-[#080F1D] flex gap-2 shrink-0 rounded-b-xl"
       >
         <input
           type="text"
