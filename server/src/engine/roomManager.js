@@ -1,5 +1,5 @@
 import { customAlphabet } from 'nanoid';
-import { randomUUID } from 'crypto';
+import { randomInt, randomUUID } from 'crypto';
 import { pool, query, withTransaction } from '../db/pool.js';
 import { AUCTION_CONSTANTS, TEAM_MAP, TEAMS } from '../constants/teams.js';
 import {
@@ -11,6 +11,15 @@ import {
 } from './auctionRules.js';
 
 const generateRoomCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 6);
+
+function shuffleArray(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 function formatLakhs(lakhs) {
   if (lakhs >= 100) {
@@ -108,6 +117,8 @@ class RoomManager {
     const room = await this.getRoomByCode(roomCode);
     if (!room) return null;
 
+    const setOrderList = Array.isArray(room.set_order_list) ? room.set_order_list : [];
+
     const [teamsRes, participantsRes, playersRes, tradesRes, chatRes] = await Promise.all([
       query('SELECT * FROM room_teams WHERE room_id = $1 ORDER BY id ASC', [room.id]),
       query('SELECT * FROM participants WHERE room_id = $1 ORDER BY joined_at ASC', [room.id]),
@@ -119,8 +130,8 @@ class RoomManager {
         FROM room_players rp
         JOIN players p ON p.id = rp.player_id
         WHERE rp.room_id = $1
-        ORDER BY p.set_order ASC, p.player_order ASC
-      `, [room.id]),
+        ORDER BY COALESCE(array_position($2::text[], p.set_name), p.set_order + 10000) ASC, p.player_order ASC
+      `, [room.id, setOrderList]),
       query(
         `SELECT t.*,
                 tt.offer_players, tt.request_players,
@@ -233,11 +244,21 @@ class RoomManager {
       code = generateRoomCode();
     }
 
+    const setsMetaRes = await query(
+      `SELECT set_name, set_order, BOOL_OR(is_accelerated) AS is_accelerated
+       FROM players
+       GROUP BY set_name, set_order
+       ORDER BY set_order ASC`
+    );
+    const normalSets = shuffleArray(setsMetaRes.rows.filter((s) => !s.is_accelerated));
+    const accelSets = shuffleArray(setsMetaRes.rows.filter((s) => s.is_accelerated));
+    const setOrderList = [...normalSets, ...accelSets].map((s) => s.set_name);
+
     await withTransaction(async (client) => {
       const roomRes = await client.query(
-        `INSERT INTO rooms (code, type, status, host_session_id)
-         VALUES ($1, $2, 'waiting', $3) RETURNING *`,
-        [code, cleanType, sessionId]
+        `INSERT INTO rooms (code, type, status, host_session_id, set_order_list)
+         VALUES ($1, $2, 'waiting', $3, $4) RETURNING *`,
+        [code, cleanType, sessionId, JSON.stringify(setOrderList)]
       );
       const room = roomRes.rows[0];
 
@@ -736,15 +757,17 @@ class RoomManager {
     const room = await this.getRoomByCode(roomCode);
     if (!room || room.status !== 'live') return;
 
+    const setOrderList = Array.isArray(room.set_order_list) ? room.set_order_list : [];
+
     // 1. Try next upcoming player
     let nextRes = await query(`
       SELECT rp.id AS room_player_id, p.*
       FROM room_players rp
       JOIN players p ON p.id = rp.player_id
       WHERE rp.room_id = $1 AND rp.status = 'upcoming'
-      ORDER BY p.set_order ASC, p.player_order ASC
+      ORDER BY COALESCE(array_position($2::text[], p.set_name), p.set_order + 10000) ASC, p.player_order ASC
       LIMIT 1
-    `, [room.id]);
+    `, [room.id, setOrderList]);
 
     let nextPhase = room.auction_phase;
 
@@ -758,8 +781,8 @@ class RoomManager {
         FROM room_players rp
         JOIN players p ON p.id = rp.player_id
         WHERE rp.room_id = $1 AND rp.status = 'unsold'
-        ORDER BY p.set_order ASC, p.player_order ASC
-      `, [room.id]);
+        ORDER BY COALESCE(array_position($2::text[], p.set_name), p.set_order + 10000) ASC, p.player_order ASC
+      `, [room.id, setOrderList]);
 
       if (unsoldRes.rows.length > 0) {
         nextPhase = 'unsold';
@@ -798,9 +821,9 @@ class RoomManager {
             FROM room_players rp
             JOIN players p ON p.id = rp.player_id
             WHERE rp.room_id = $1 AND rp.status = 'upcoming'
-            ORDER BY p.set_order ASC, p.player_order ASC
+            ORDER BY COALESCE(array_position($2::text[], p.set_name), p.set_order + 10000) ASC, p.player_order ASC
             LIMIT 1
-          `, [room.id]);
+          `, [room.id, setOrderList]);
         }
       }
     }

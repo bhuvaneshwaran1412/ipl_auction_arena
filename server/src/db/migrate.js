@@ -35,8 +35,11 @@ CREATE TABLE IF NOT EXISTS rooms (
   auction_phase TEXT NOT NULL DEFAULT 'normal' CHECK (auction_phase IN ('normal', 'accelerated', 'unsold', 'min_squad_completion')),
   phase_ends_at TIMESTAMPTZ,
   cleanup_at TIMESTAMPTZ,
+  set_order_list JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS set_order_list JSONB;
 
 CREATE TABLE IF NOT EXISTS participants (
   id SERIAL PRIMARY KEY,
