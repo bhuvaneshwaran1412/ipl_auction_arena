@@ -467,21 +467,12 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                 className="touch-manipulation px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition"
               >
                 <Trophy className="w-3.5 h-3.5" />
-                {room.awards_state?.shownOnce ? 'View Awards' : 'Show Awards'}
-              </button>
-            )}
-            {!isEffectiveHost && room.awards_state?.shownOnce && (
-              <button
-                type="button"
-                onClick={() => setLocalAwardsStep(awardsData.length)}
-                className="touch-manipulation px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition"
-              >
-                <Trophy className="w-3.5 h-3.5" />
-                View Awards
+                {room.awards_state?.shownOnce ? 'Replay Live Awards' : 'Show Awards'}
               </button>
             )}
             {[
               { id: 'results', label: 'Final Squads' },
+              { id: 'awards', label: `Awards (${awardsData.length})` },
               { id: 'trades', label: 'Trade Board', badge: pendingTradesForMe },
               { id: 'squads', label: 'Squads & Trade List' },
               { id: 'chat', label: 'Room Chat', mobileOnly: true }
@@ -491,10 +482,13 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                 onClick={() => setResultsTab(tab.id)}
                 className={`${tab.mobileOnly ? 'lg:hidden' : ''} touch-manipulation px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
                   resultsTab === tab.id
-                    ? 'bg-cyan-400 text-slate-950'
+                    ? tab.id === 'awards'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-cyan-400 text-slate-950'
                     : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] text-slate-400 hover:text-white'
                 }`}
               >
+                {tab.id === 'awards' && <Trophy className="w-3.5 h-3.5 text-amber-400" />}
                 <span>{tab.label}</span>
                 {tab.badge > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px]">
@@ -515,7 +509,94 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div className="lg:col-span-8">
-            {resultsTab === 'results' && <ResultsView teams={teams} cleanupAt={room.cleanup_at} />}
+            {resultsTab === 'results' && (
+              <div className="space-y-3">
+                {awardsData.length > 0 && (
+                  <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs text-amber-200">
+                      <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>
+                        <strong className="text-amber-300">Auction Awards Ready</strong> ({awardsData.length} awards calculated)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setResultsTab('awards')}
+                      className="touch-manipulation px-3 py-1 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition"
+                    >
+                      View Awards
+                    </button>
+                  </div>
+                )}
+                <ResultsView teams={teams} cleanupAt={room.cleanup_at} />
+              </div>
+            )}
+            {resultsTab === 'awards' && (
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0D1526] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-amber-400" />
+                    <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                      Auction Awards
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {awardsData.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setLocalAwardsStep(0)}
+                        className="touch-manipulation px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition"
+                      >
+                        Play Reveal
+                      </button>
+                    )}
+                    {isEffectiveHost && awardsData.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleAction('awards:control', { action: 'open' })}
+                        className="touch-manipulation px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition"
+                      >
+                        Show Live to All
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {awardsData.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-6 text-center">
+                    Not enough auction sales or bids were recorded in this room to generate awards.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {awardsData.map((aw) => (
+                      <div key={aw.id} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080F1D] p-3.5 space-y-2">
+                        <div>
+                          <div className="font-display font-bold text-xs uppercase tracking-wider text-amber-400">
+                            {aw.title}
+                          </div>
+                          <div className="text-[11px] text-slate-500">{aw.subtitle}</div>
+                        </div>
+                        <div className="space-y-1.5">
+                          {aw.winners.map((w, idx) => (
+                            <div key={`${aw.id}-${w.teamCode}-${idx}`} className="flex items-center justify-between gap-2 text-xs">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className="px-2 py-0.5 rounded text-[10px] font-bold shrink-0"
+                                  style={{ backgroundColor: w.color, color: w.textColor }}
+                                >
+                                  {w.city}
+                                </span>
+                                <span className="font-semibold text-slate-900 dark:text-white truncate">{w.playerName}</span>
+                              </div>
+                              <span className="font-mono text-[11px] text-emerald-400 shrink-0">{w.metric}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {resultsTab === 'trades' && (
               <TradeBoard
                 teams={teams}
