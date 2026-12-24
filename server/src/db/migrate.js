@@ -41,10 +41,12 @@ CREATE TABLE IF NOT EXISTS rooms (
   phase_ends_at TIMESTAMPTZ,
   cleanup_at TIMESTAMPTZ,
   set_order_list JSONB,
+  paused_remaining_ms INTEGER,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS set_order_list JSONB;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS paused_remaining_ms INTEGER;
 
 CREATE TABLE IF NOT EXISTS participants (
   id SERIAL PRIMARY KEY,

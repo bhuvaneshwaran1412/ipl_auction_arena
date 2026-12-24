@@ -213,7 +213,7 @@ class RoomManager {
       room: {
         ...room,
         nextBidAmount,
-        pausedRemainingMs: this.pausedRemainingMs.get(room.code) || null
+        pausedRemainingMs: room.paused_remaining_ms ?? this.pausedRemainingMs.get(room.code) ?? null
       },
       teams,
       participants: participantsRes.rows,
@@ -948,23 +948,29 @@ class RoomManager {
   async resolveCurrentPlayer(roomCode) {
     const code = roomCode.toUpperCase();
     return this.withRoomLock(code, async () => {
-      const room = await this.getRoomByCode(code);
-      if (!room || room.status !== 'live' || !room.current_player_id) return;
+      let outcome = null;
 
-      const playerRes = await query('SELECT * FROM players WHERE id = $1', [room.current_player_id]);
-      const player = playerRes.rows[0];
-      if (!player) return;
+      await withTransaction(async (client) => {
+        const roomRes = await client.query('SELECT * FROM rooms WHERE code = $1 FOR UPDATE', [code]);
+        const room = roomRes.rows[0];
+        if (!room || room.status !== 'live' || !room.current_player_id) return;
 
-      if (room.highest_bidder_team_code && room.current_bid > 0) {
-        const winnerCode = room.highest_bidder_team_code;
-        const price = room.current_bid;
+        const playerRes = await client.query('SELECT * FROM players WHERE id = $1', [room.current_player_id]);
+        const player = playerRes.rows[0];
+        if (!player) return;
 
-        await withTransaction(async (client) => {
-          await client.query(
+        if (room.highest_bidder_team_code && room.current_bid > 0) {
+          const winnerCode = room.highest_bidder_team_code;
+          const price = room.current_bid;
+
+          const rpUpd = await client.query(
             `UPDATE room_players SET status = 'sold', team_code = $1, sold_price = $2, sold_at = NOW()
-             WHERE room_id = $3 AND player_id = $4`,
+             WHERE room_id = $3 AND player_id = $4 AND status = 'active'
+             RETURNING id`,
             [winnerCode, price, room.id, player.id]
           );
+          if (rpUpd.rowCount !== 1) return;
+
           await client.query(
             `UPDATE room_teams
              SET remaining_purse = remaining_purse - $1,
@@ -977,29 +983,43 @@ class RoomManager {
             `${TEAM_MAP[winnerCode].city} bought ${player.name} for ${formatLakhs(price)}.`,
             client
           );
-        });
-
-        if (this.io) {
-          this.io.to(code).emit('player:sold', { player, teamCode: winnerCode, price });
-        }
-      } else {
-        await withTransaction(async (client) => {
-          await client.query(
-            `UPDATE room_players SET status = 'unsold' WHERE room_id = $1 AND player_id = $2`,
+          outcome = { type: 'sold', player, teamCode: winnerCode, price };
+        } else {
+          const rpUpd = await client.query(
+            `UPDATE room_players SET status = 'unsold'
+             WHERE room_id = $1 AND player_id = $2 AND status = 'active'
+             RETURNING id`,
             [room.id, player.id]
           );
-          await this.addSystemMessage(room.id, `${player.name} went UNSOLD.`, client);
-        });
+          if (rpUpd.rowCount !== 1) return;
 
-        if (this.io) {
-          this.io.to(code).emit('player:unsold', { player });
+          await this.addSystemMessage(room.id, `${player.name} went UNSOLD.`, client);
+          outcome = { type: 'unsold', player };
+        }
+
+        await client.query(
+          `UPDATE rooms
+           SET current_player_id = NULL, current_bid = 0, highest_bidder_team_code = NULL,
+               phase_ends_at = NULL, paused_remaining_ms = NULL
+           WHERE id = $1`,
+          [room.id]
+        );
+      });
+
+      if (!outcome) return;
+
+      if (this.io) {
+        if (outcome.type === 'sold') {
+          this.io.to(code).emit('player:sold', {
+            player: outcome.player,
+            teamCode: outcome.teamCode,
+            price: outcome.price
+          });
+        } else {
+          this.io.to(code).emit('player:unsold', { player: outcome.player });
         }
       }
 
-      await query(
-        'UPDATE rooms SET current_player_id = NULL, current_bid = 0, highest_bidder_team_code = NULL, phase_ends_at = NULL WHERE id = $1',
-        [room.id]
-      );
       await this.broadcastState(code);
 
       // Brief 2-second pause before presenting the next player
@@ -1025,7 +1045,10 @@ class RoomManager {
       const remaining = room.phase_ends_at ? Math.max(1000, new Date(room.phase_ends_at).getTime() - Date.now()) : 5000;
       this.pausedRemainingMs.set(code, remaining);
 
-      await query("UPDATE rooms SET status = 'paused', phase_ends_at = NULL WHERE id = $1", [room.id]);
+      await query(
+        "UPDATE rooms SET status = 'paused', phase_ends_at = NULL, paused_remaining_ms = $1 WHERE id = $2",
+        [remaining, room.id]
+      );
       await this.addSystemMessage(room.id, 'Auction paused by host.');
       await this.broadcastState(code);
     });
@@ -1040,15 +1063,21 @@ class RoomManager {
         throw new Error('Only host or co-host can resume the auction.');
       }
 
-      const remaining = this.pausedRemainingMs.get(code) || 5000;
+      const remaining = Number(room.paused_remaining_ms) || this.pausedRemainingMs.get(code) || 5000;
       this.pausedRemainingMs.delete(code);
 
       if (room.current_player_id) {
         const endsAt = new Date(Date.now() + remaining);
-        await query("UPDATE rooms SET status = 'live', phase_ends_at = $1 WHERE id = $2", [endsAt, room.id]);
+        await query(
+          "UPDATE rooms SET status = 'live', phase_ends_at = $1, paused_remaining_ms = NULL WHERE id = $2",
+          [endsAt, room.id]
+        );
         this._schedulePlayerResolution(code, remaining);
       } else {
-        await query("UPDATE rooms SET status = 'live' WHERE id = $1", [room.id]);
+        await query(
+          "UPDATE rooms SET status = 'live', paused_remaining_ms = NULL WHERE id = $1",
+          [room.id]
+        );
         await this._advanceToNextPlayer(code);
       }
 
@@ -1508,13 +1537,43 @@ class RoomManager {
     }
   }
 
+  async _verifyRoomIntegrity(client, room) {
+    const teamsRes = await client.query('SELECT * FROM room_teams WHERE room_id = $1', [room.id]);
+    if (teamsRes.rows.length !== TEAMS.length) {
+      return { ok: false, reason: 'Missing franchise records' };
+    }
+    const teamByCode = Object.fromEntries(teamsRes.rows.map((t) => [t.team_code, t]));
+    for (const t of teamsRes.rows) {
+      if (t.remaining_purse < 0 || t.remaining_purse + t.spent_purse !== AUCTION_CONSTANTS.STARTING_PURSE_LAKHS) {
+        return { ok: false, reason: `Inconsistent purse state on ${t.team_code}` };
+      }
+    }
+
+    if (room.current_player_id) {
+      const rpRes = await client.query(
+        'SELECT status FROM room_players WHERE room_id = $1 AND player_id = $2',
+        [room.id, room.current_player_id]
+      );
+      if (rpRes.rows.length !== 1 || rpRes.rows[0].status !== 'active') {
+        return { ok: false, reason: 'Active player status mismatch' };
+      }
+      if (room.highest_bidder_team_code || room.current_bid > 0) {
+        const leader = teamByCode[room.highest_bidder_team_code];
+        if (!leader || room.current_bid <= 0 || leader.remaining_purse < room.current_bid) {
+          return { ok: false, reason: 'Highest bid state cannot be verified' };
+        }
+      }
+    }
+    return { ok: true };
+  }
+
   /**
    * Re-schedules active auction, countdown, and cleanup timers from PostgreSQL
-   * after a server restart so live rooms recover seamlessly.
+   * after a server restart so live/paused rooms recover seamlessly and atomically.
    */
   async recoverActiveTimers() {
     const res = await query(
-      "SELECT * FROM rooms WHERE status IN ('countdown', 'live', 'results') OR cleanup_at IS NOT NULL"
+      "SELECT * FROM rooms WHERE status IN ('countdown', 'live', 'paused', 'results') OR cleanup_at IS NOT NULL"
     );
 
     const now = Date.now();
@@ -1538,18 +1597,50 @@ class RoomManager {
           }).catch((e) => console.error('Recovered countdown error:', e));
         }, delay);
         this.countdownTimers.set(room.code, timer);
-      } else if (room.status === 'live') {
-        if (room.current_player_id && room.phase_ends_at) {
-          const delay = Math.max(500, new Date(room.phase_ends_at).getTime() - now);
-          this._schedulePlayerResolution(room.code, delay);
-        } else if (!room.current_player_id) {
-          const timer = setTimeout(() => {
-            this.withRoomLock(room.code, async () => {
-              await this._advanceToNextPlayer(room.code);
-            }).catch((e) => console.error('Recovered advance error:', e));
-          }, 1000);
-          this.auctionTimers.set(room.code, timer);
-        }
+      } else if (room.status === 'live' || room.status === 'paused') {
+        await withTransaction(async (client) => {
+          const lockedRes = await client.query('SELECT * FROM rooms WHERE id = $1 FOR UPDATE', [room.id]);
+          const locked = lockedRes.rows[0];
+          if (!locked || (locked.status !== 'live' && locked.status !== 'paused')) return;
+
+          const check = await this._verifyRoomIntegrity(client, locked);
+          if (!check.ok) {
+            const fallbackMs = locked.paused_remaining_ms || 5000;
+            await client.query(
+              "UPDATE rooms SET status = 'paused', phase_ends_at = NULL, paused_remaining_ms = $1 WHERE id = $2",
+              [fallbackMs, locked.id]
+            );
+            this.pausedRemainingMs.set(locked.code, fallbackMs);
+            await this.addSystemMessage(
+              locked.id,
+              `Recovery safety pause (${check.reason}). Host please review and resume.`,
+              client
+            );
+            return;
+          }
+
+          if (locked.status === 'paused') {
+            this.pausedRemainingMs.set(locked.code, locked.paused_remaining_ms || 5000);
+            await this.addSystemMessage(locked.id, 'Auction state restored automatically (paused).', client);
+          } else if (locked.current_player_id) {
+            const rawRem = locked.phase_ends_at ? new Date(locked.phase_ends_at).getTime() - now : 3000;
+            const delay = Math.max(3000, rawRem);
+            if (rawRem < 3000) {
+              const newEndsAt = new Date(now + delay);
+              await client.query('UPDATE rooms SET phase_ends_at = $1 WHERE id = $2', [newEndsAt, locked.id]);
+            }
+            this._schedulePlayerResolution(locked.code, delay);
+            await this.addSystemMessage(locked.id, 'Auction state restored automatically after restart.', client);
+          } else {
+            const timer = setTimeout(() => {
+              this.withRoomLock(locked.code, async () => {
+                await this._advanceToNextPlayer(locked.code);
+              }).catch((e) => console.error('Recovered advance error:', e));
+            }, 1000);
+            this.auctionTimers.set(locked.code, timer);
+            await this.addSystemMessage(locked.id, 'Auction state restored automatically.', client);
+          }
+        });
       }
     }
     if (res.rows.length > 0) {
