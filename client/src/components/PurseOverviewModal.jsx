@@ -60,11 +60,17 @@ export default function PurseOverviewModal({ teams = [], settings, highestBidder
                       OS <span className="font-mono text-slate-300">{t.overseasCount}/8</span>
                     </div>
                   </div>
-                  <div className="min-w-[82px]">
+                  <div className="min-w-[100px]">
                     <div className="font-display font-bold text-sm tabular-nums text-emerald-400">
                       {formatLakhs(t.remaining_purse)}
                     </div>
-                    <div className="text-[10px] text-slate-500">Remaining</div>
+                    <div className="text-[10px] text-slate-500 font-mono">
+                      Net: {formatLakhs(t.netSpent ?? (12000 - (t.remaining_purse || 0)))} · Val:{' '}
+                      {formatLakhs(
+                        t.squadValue ??
+                          (t.squad || []).reduce((sum, p) => sum + Number(p.sold_price || 0), 0)
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

@@ -510,3 +510,53 @@ test('Scenarios 12, 13, 14, 15: Reject, Counteroffer, Concurrent Duplicate Accep
     await roomManager.deleteRoom(ctx.code);
   }
 });
+
+test('Phase 1: getRoomState returns consistent Purse Left, Net Spent (120 Cr - Left), and Squad Player Value across auction & trades', async () => {
+  const ctx = await setupRoom();
+  try {
+    await query(
+      `UPDATE rooms SET current_player_id = $1, current_bid = 1000, highest_bidder_team_code = 'CSK', status = 'live' WHERE id = $2`,
+      [ctx.osIds[0], ctx.roomId]
+    );
+    await roomManager.resolveCurrentPlayer(ctx.code);
+
+    let st = await roomManager.getRoomState(ctx.code);
+    let csk = st.teams.find((t) => t.team_code === 'CSK');
+    let srh = st.teams.find((t) => t.team_code === 'SRH');
+
+    assert.equal(csk.remaining_purse, 7500);
+    assert.equal(csk.netSpent, 4500);
+    assert.equal(csk.spent_purse, 4500);
+    assert.equal(csk.squadValue, 4500);
+    assert.equal(csk.squadCount, 3);
+    assert.equal(csk.overseasCount, 1);
+
+    await roomManager.proposeTrade({
+      roomCode: ctx.code,
+      sessionId: ctx.cskSession,
+      targetTeam: 'SRH',
+      offerPlayerIds: [ctx.pGill],
+      offerCash: 500,
+      requestPlayerIds: [ctx.pKohli]
+    });
+    const pend = await query("SELECT id FROM trades WHERE room_id = $1 AND status = 'pending'", [ctx.roomId]);
+    await roomManager.respondTrade({ roomCode: ctx.code, sessionId: ctx.srhSession, tradeId: pend.rows[0].id, action: 'accept' });
+
+    st = await roomManager.getRoomState(ctx.code);
+    csk = st.teams.find((t) => t.team_code === 'CSK');
+    srh = st.teams.find((t) => t.team_code === 'SRH');
+
+    assert.equal(csk.remaining_purse, 10070);
+    assert.equal(csk.netSpent, 1930);
+    assert.equal(csk.spent_purse, 1930);
+    assert.equal(csk.squadValue, 1430);
+    assert.equal(csk.overseasCount, 1);
+
+    assert.equal(srh.remaining_purse, 9200);
+    assert.equal(srh.netSpent, 2800);
+    assert.equal(srh.spent_purse, 2800);
+    assert.equal(srh.squadValue, 3300);
+  } finally {
+    await roomManager.deleteRoom(ctx.code);
+  }
+});

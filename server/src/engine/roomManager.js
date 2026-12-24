@@ -176,6 +176,8 @@ class RoomManager {
     const teams = teamsRes.rows.map((rt) => {
       const squad = playersByTeam[rt.team_code] || [];
       const overseasCount = squad.filter((p) => p.is_overseas).length;
+      const squadValue = squad.reduce((sum, p) => sum + Number(p.sold_price || 0), 0);
+      const netSpent = AUCTION_CONSTANTS.STARTING_PURSE_LAKHS - Number(rt.remaining_purse || 0);
       const owner = rt.owner_session_id ? participantBySession[rt.owner_session_id] : null;
       return {
         ...rt,
@@ -185,6 +187,8 @@ class RoomManager {
         squadCount: squad.length,
         overseasCount,
         indianCount: squad.length - overseasCount,
+        netSpent,
+        squadValue,
         squad
       };
     });
@@ -932,9 +936,11 @@ class RoomManager {
             [winnerCode, price, room.id, player.id]
           );
           await client.query(
-            `UPDATE room_teams SET remaining_purse = remaining_purse - $1, spent_purse = spent_purse + $1
+            `UPDATE room_teams
+             SET remaining_purse = remaining_purse - $1,
+                 spent_purse = $4 - (remaining_purse - $1)
              WHERE room_id = $2 AND team_code = $3`,
-            [price, room.id, winnerCode]
+            [price, room.id, winnerCode, AUCTION_CONSTANTS.STARTING_PURSE_LAKHS]
           );
           await this.addSystemMessage(
             room.id,
@@ -1354,18 +1360,20 @@ class RoomManager {
             );
           }
 
-          // 7. Apply atomic purse updates
+          // 7. Apply atomic purse updates (always enforcing spent_purse = 120 Cr - remaining_purse)
           await client.query(
             `UPDATE room_teams
-             SET remaining_purse = remaining_purse + $1, spent_purse = spent_purse - $1
+             SET remaining_purse = remaining_purse + $1,
+                 spent_purse = $4 - (remaining_purse + $1)
              WHERE room_id = $2 AND team_code = $3`,
-            [proposerNetDelta, room.id, lockedTrade.proposer_team]
+            [proposerNetDelta, room.id, lockedTrade.proposer_team, AUCTION_CONSTANTS.STARTING_PURSE_LAKHS]
           );
           await client.query(
             `UPDATE room_teams
-             SET remaining_purse = remaining_purse + $1, spent_purse = spent_purse - $1
+             SET remaining_purse = remaining_purse + $1,
+                 spent_purse = $4 - (remaining_purse + $1)
              WHERE room_id = $2 AND team_code = $3`,
-            [targetNetDelta, room.id, lockedTrade.target_team]
+            [targetNetDelta, room.id, lockedTrade.target_team, AUCTION_CONSTANTS.STARTING_PURSE_LAKHS]
           );
 
           // 8. Record immutable transaction audit log with full player & price snapshots

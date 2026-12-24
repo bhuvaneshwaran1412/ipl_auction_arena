@@ -9,9 +9,12 @@ export default function ResultsView({ teams = [], cleanupAt }) {
   const [copiedTeam, setCopiedTeam] = useState(null);
 
   const handleCopyText = (team) => {
+    const netSpent = team.netSpent ?? (12000 - (team.remaining_purse || 0));
+    const squadValue =
+      team.squadValue ?? (team.squad || []).reduce((sum, p) => sum + Number(p.sold_price || 0), 0);
     const lines = [
       `*${team.city} — IPL Auction Arena Squad*`,
-      `Players: ${team.squadCount} (OS: ${team.overseasCount}) | Spent: ${formatLakhs(team.spent_purse)} | Left: ${formatLakhs(team.remaining_purse)}`,
+      `Players: ${team.squadCount} (OS: ${team.overseasCount}) | Purse Left: ${formatLakhs(team.remaining_purse)} | Net Spent: ${formatLakhs(netSpent)} | Squad Value: ${formatLakhs(squadValue)}`,
       ''
     ];
     if (team.squad.length === 0) {
@@ -40,9 +43,12 @@ export default function ResultsView({ teams = [], cleanupAt }) {
     const doc = new jsPDF();
     doc.setFontSize(18);
     doc.text(`${team.city} — Final Squad`, 14, 20);
+    const netSpent = team.netSpent ?? (12000 - (team.remaining_purse || 0));
+    const squadValue =
+      team.squadValue ?? (team.squad || []).reduce((sum, p) => sum + Number(p.sold_price || 0), 0);
     doc.setFontSize(11);
     doc.text(
-      `Players: ${team.squadCount} | Overseas: ${team.overseasCount} | Spent: ${formatLakhs(team.spent_purse)} | Remaining: ${formatLakhs(team.remaining_purse)}`,
+      `Players: ${team.squadCount} | Overseas: ${team.overseasCount} | Left: ${formatLakhs(team.remaining_purse)} | Net Spent: ${formatLakhs(netSpent)} | Squad Value: ${formatLakhs(squadValue)}`,
       14,
       29
     );
@@ -104,9 +110,18 @@ export default function ResultsView({ teams = [], cleanupAt }) {
                   <h3 className="font-display font-bold text-lg">{team.city}</h3>
                   <p className="text-xs opacity-90">{team.ownerUsername || 'Unclaimed'}</p>
                 </div>
-                <div className="text-right text-xs font-display font-bold">
-                  <div className="text-sm">Spent: {formatLakhs(team.spent_purse)}</div>
-                  <div className="opacity-90">Left: {formatLakhs(team.remaining_purse)}</div>
+                <div className="text-right text-[11px] font-display font-bold leading-tight space-y-0.5">
+                  <div className="text-sm">Left: {formatLakhs(team.remaining_purse)}</div>
+                  <div className="opacity-90">
+                    Net Spent: {formatLakhs(team.netSpent ?? (12000 - (team.remaining_purse || 0)))}
+                  </div>
+                  <div className="opacity-90">
+                    Squad Value:{' '}
+                    {formatLakhs(
+                      team.squadValue ??
+                        (team.squad || []).reduce((sum, p) => sum + Number(p.sold_price || 0), 0)
+                    )}
+                  </div>
                 </div>
               </div>
 

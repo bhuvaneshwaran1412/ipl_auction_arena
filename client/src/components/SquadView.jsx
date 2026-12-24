@@ -75,9 +75,18 @@ export default function SquadView({
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider opacity-80">Spent</div>
+              <div className="text-[10px] uppercase tracking-wider opacity-80">Net Spent</div>
               <div className="font-display font-bold text-lg tabular-nums">
-                {formatLakhs(activeTeam.spent_purse)}
+                {formatLakhs(activeTeam.netSpent ?? (12000 - (activeTeam.remaining_purse || 0)))}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider opacity-80">Squad Value</div>
+              <div className="font-display font-bold text-lg tabular-nums">
+                {formatLakhs(
+                  activeTeam.squadValue ??
+                    (activeTeam.squad || []).reduce((sum, p) => sum + Number(p.sold_price || 0), 0)
+                )}
               </div>
             </div>
           </div>
