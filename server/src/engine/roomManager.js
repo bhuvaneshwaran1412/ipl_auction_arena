@@ -122,22 +122,21 @@ class RoomManager {
     const room = await this.getRoomByCode(roomCode);
     if (!room) return null;
 
-    const setOrderList = Array.isArray(room.set_order_list) ? room.set_order_list : [];
-
     const [teamsRes, participantsRes, playersRes, tradesRes, chatRes] = await Promise.all([
       query('SELECT * FROM room_teams WHERE room_id = $1 ORDER BY id ASC', [room.id]),
       query('SELECT * FROM participants WHERE room_id = $1 ORDER BY joined_at ASC', [room.id]),
       query(`
         SELECT
           rp.id AS room_player_id, rp.player_id, rp.status, rp.team_code, rp.sold_price, rp.available_for_trade, rp.sold_at,
+          rp.auction_order,
           p.name, p.set_name, p.set_order, p.player_order, p.is_accelerated, p.base_price,
           p.nationality, p.country_code, p.is_overseas, p.role, p.batting_hand, p.bowling_style, p.image_url,
           p.tier, p.score
         FROM room_players rp
         JOIN players p ON p.id = rp.player_id
         WHERE rp.room_id = $1
-        ORDER BY COALESCE(array_position($2::text[], p.set_name), p.set_order + 10000) ASC, p.player_order ASC
-      `, [room.id, setOrderList]),
+        ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
+      `, [room.id]),
       query(
         `SELECT t.*,
                 tt.offer_players, tt.request_players,
@@ -250,21 +249,30 @@ class RoomManager {
       code = generateRoomCode();
     }
 
-    const setsMetaRes = await query(
-      `SELECT set_name, set_order, BOOL_OR(is_accelerated) AS is_accelerated
-       FROM players
-       GROUP BY set_name, set_order
-       ORDER BY set_order ASC`
+    // Keep original set order (M1 -> M2 -> BA1 ... -> FA6); shuffle ONLY players inside each set
+    const playersMetaRes = await query(
+      'SELECT id, set_name, set_order, player_order FROM players ORDER BY set_order ASC, player_order ASC'
     );
-    const normalSets = shuffleArray(setsMetaRes.rows.filter((s) => !s.is_accelerated));
-    const accelSets = shuffleArray(setsMetaRes.rows.filter((s) => s.is_accelerated));
-    const setOrderList = [...normalSets, ...accelSets].map((s) => s.set_name);
+    const bySet = new Map();
+    for (const p of playersMetaRes.rows) {
+      if (!bySet.has(p.set_name)) bySet.set(p.set_name, []);
+      bySet.get(p.set_name).push(p);
+    }
+    const orderedPlayerIds = [];
+    const orderedPositions = [];
+    for (const [, list] of bySet.entries()) {
+      const shuffled = shuffleArray(list);
+      shuffled.forEach((p, idx) => {
+        orderedPlayerIds.push(p.id);
+        orderedPositions.push(idx + 1);
+      });
+    }
 
     await withTransaction(async (client) => {
       const roomRes = await client.query(
-        `INSERT INTO rooms (code, type, status, host_session_id, set_order_list)
-         VALUES ($1, $2, 'waiting', $3, $4) RETURNING *`,
-        [code, cleanType, sessionId, JSON.stringify(setOrderList)]
+        `INSERT INTO rooms (code, type, status, host_session_id)
+         VALUES ($1, $2, 'waiting', $3) RETURNING *`,
+        [code, cleanType, sessionId]
       );
       const room = roomRes.rows[0];
 
@@ -282,11 +290,14 @@ class RoomManager {
         [room.id, sessionId, cleanName]
       );
 
-      await client.query(
-        `INSERT INTO room_players (room_id, player_id, status)
-         SELECT $1, id, 'upcoming' FROM players ORDER BY set_order ASC, player_order ASC`,
-        [room.id]
-      );
+      if (orderedPlayerIds.length > 0) {
+        await client.query(
+          `INSERT INTO room_players (room_id, player_id, status, auction_order)
+           SELECT $1, pid, 'upcoming', pos
+           FROM UNNEST($2::int[], $3::int[]) AS t(pid, pos)`,
+          [room.id, orderedPlayerIds, orderedPositions]
+        );
+      }
 
       // Phase 9: Delete chat messages older than 7 days only when a new room is created
       await client.query("DELETE FROM chat_messages WHERE created_at < NOW() - INTERVAL '7 days'");
@@ -770,17 +781,15 @@ class RoomManager {
     const room = await this.getRoomByCode(roomCode);
     if (!room || room.status !== 'live') return;
 
-    const setOrderList = Array.isArray(room.set_order_list) ? room.set_order_list : [];
-
-    // 1. Try next upcoming player
+    // 1. Try next upcoming player (original set order, randomized player order inside set)
     let nextRes = await query(`
       SELECT rp.id AS room_player_id, p.*
       FROM room_players rp
       JOIN players p ON p.id = rp.player_id
       WHERE rp.room_id = $1 AND rp.status = 'upcoming'
-      ORDER BY COALESCE(array_position($2::text[], p.set_name), p.set_order + 10000) ASC, p.player_order ASC
+      ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
       LIMIT 1
-    `, [room.id, setOrderList]);
+    `, [room.id]);
 
     let nextPhase = room.auction_phase;
 
@@ -794,8 +803,8 @@ class RoomManager {
         FROM room_players rp
         JOIN players p ON p.id = rp.player_id
         WHERE rp.room_id = $1 AND rp.status = 'unsold'
-        ORDER BY COALESCE(array_position($2::text[], p.set_name), p.set_order + 10000) ASC, p.player_order ASC
-      `, [room.id, setOrderList]);
+        ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
+      `, [room.id]);
 
       if (unsoldRes.rows.length > 0) {
         nextPhase = 'unsold';
@@ -834,9 +843,9 @@ class RoomManager {
             FROM room_players rp
             JOIN players p ON p.id = rp.player_id
             WHERE rp.room_id = $1 AND rp.status = 'upcoming'
-            ORDER BY COALESCE(array_position($2::text[], p.set_name), p.set_order + 10000) ASC, p.player_order ASC
+            ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
             LIMIT 1
-          `, [room.id, setOrderList]);
+          `, [room.id]);
         }
       }
     }

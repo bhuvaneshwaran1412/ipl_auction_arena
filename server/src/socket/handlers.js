@@ -60,6 +60,7 @@ export function registerSocketHandlers(io) {
 
       socket.data.roomCode = code;
       socket.data.sessionId = sessionId;
+      socket.data.joinStamp = Date.now();
       socket.join(code);
 
       return roomManager.joinRoom({ roomCode: code, sessionId, username });

@@ -64,16 +64,36 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     if (!socket || !connected || needsName || !username) return;
     setActiveRoomCode(roomCode);
 
-    emitAsync('room:join', { roomCode, sessionId, username })
-      .then((initialState) => {
-        if (initialState) setState(initialState);
-      })
-      .catch((err) => {
-        setErrorMsg(err.message);
-      });
+    const joinNow = () => {
+      emitAsync('room:join', { roomCode, sessionId, username })
+        .then((initialState) => {
+          if (initialState) setState(initialState);
+        })
+        .catch((err) => {
+          setErrorMsg(err.message);
+        });
+    };
 
+    joinNow();
+
+    // Recover immediately when phone user returns from a call, WhatsApp, or another browser tab
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        if (!socket.connected) {
+          socket.connect();
+        } else {
+          joinNow();
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
+    // Do NOT emit room:leave on effect cleanup / React StrictMode remounts;
+    // real disconnects are handled cleanly on socket disconnect & explicit Back-to-Home.
     return () => {
-      socket.emit('room:leave');
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
     };
   }, [socket, connected, roomCode, sessionId, username, needsName]);
 
@@ -280,7 +300,10 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     } else {
       onRegisterBack({
         label: 'Back to Home',
-        fn: onLeaveRoom
+        fn: () => {
+          socket?.emit('room:leave');
+          onLeaveRoom();
+        }
       });
     }
     return () => onRegisterBack(null);

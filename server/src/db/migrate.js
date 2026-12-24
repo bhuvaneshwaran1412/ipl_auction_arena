@@ -83,12 +83,14 @@ CREATE TABLE IF NOT EXISTS room_players (
   team_code TEXT,
   sold_price INTEGER,
   original_buyer_team_code TEXT,
+  auction_order INTEGER,
   available_for_trade BOOLEAN NOT NULL DEFAULT FALSE,
   sold_at TIMESTAMPTZ,
   UNIQUE (room_id, player_id)
 );
 
 ALTER TABLE room_players ADD COLUMN IF NOT EXISTS original_buyer_team_code TEXT;
+ALTER TABLE room_players ADD COLUMN IF NOT EXISTS auction_order INTEGER;
 
 CREATE TABLE IF NOT EXISTS trades (
   id SERIAL PRIMARY KEY,

@@ -47,7 +47,7 @@ const io = new Server(server, {
     methods: ['GET', 'POST']
   },
   pingInterval: 20000,
-  pingTimeout: 25000
+  pingTimeout: 45000
 });
 
 registerSocketHandlers(io);
