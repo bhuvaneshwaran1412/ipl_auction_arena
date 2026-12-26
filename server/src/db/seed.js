@@ -120,31 +120,64 @@ export async function seedPlayers({ enrich = false } = {}) {
         const imageUrl = p.imageUrl ?? enriched.imageUrl ?? null;
         const statsId = p.statsId || null;
 
-        await client.query(
-          `INSERT INTO players (
-            name, set_name, set_order, player_order, is_accelerated,
-            base_price, nationality, country_code, is_overseas,
-            role, batting_hand, bowling_style, image_url, stats_id
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-          ON CONFLICT (name, set_name) DO UPDATE SET
-            set_order = EXCLUDED.set_order,
-            player_order = EXCLUDED.player_order,
-            is_accelerated = EXCLUDED.is_accelerated,
-            base_price = EXCLUDED.base_price,
-            nationality = EXCLUDED.nationality,
-            country_code = EXCLUDED.country_code,
-            is_overseas = EXCLUDED.is_overseas,
-            role = EXCLUDED.role,
-            batting_hand = EXCLUDED.batting_hand,
-            bowling_style = EXCLUDED.bowling_style,
-            image_url = COALESCE(EXCLUDED.image_url, players.image_url),
-            stats_id = EXCLUDED.stats_id`,
-          [
-            p.name, setName, setOrder, playerOrder, isAccelerated,
-            basePrice, nationality, countryCode, isOverseas,
-            role, battingHand, bowlingStyle, imageUrl, statsId
-          ]
+        const existingRes = await client.query(
+          `SELECT id FROM players
+           WHERE LOWER(REGEXP_REPLACE(TRIM(name), '\\s+', ' ', 'g')) = LOWER(REGEXP_REPLACE(TRIM($1), '\\s+', ' ', 'g'))
+           LIMIT 1`,
+          [p.name]
         );
+
+        if (existingRes.rows.length > 0) {
+          await client.query(
+            `UPDATE players SET
+              set_name = $2,
+              set_order = $3,
+              player_order = $4,
+              is_accelerated = $5,
+              base_price = $6,
+              nationality = $7,
+              country_code = $8,
+              is_overseas = $9,
+              role = $10,
+              batting_hand = $11,
+              bowling_style = $12,
+              image_url = COALESCE($13, image_url),
+              stats_id = $14
+             WHERE id = $1`,
+            [
+              existingRes.rows[0].id,
+              setName, setOrder, playerOrder, isAccelerated,
+              basePrice, nationality, countryCode, isOverseas,
+              role, battingHand, bowlingStyle, imageUrl, statsId
+            ]
+          );
+        } else {
+          await client.query(
+            `INSERT INTO players (
+              name, set_name, set_order, player_order, is_accelerated,
+              base_price, nationality, country_code, is_overseas,
+              role, batting_hand, bowling_style, image_url, stats_id
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+            ON CONFLICT (name, set_name) DO UPDATE SET
+              set_order = EXCLUDED.set_order,
+              player_order = EXCLUDED.player_order,
+              is_accelerated = EXCLUDED.is_accelerated,
+              base_price = EXCLUDED.base_price,
+              nationality = EXCLUDED.nationality,
+              country_code = EXCLUDED.country_code,
+              is_overseas = EXCLUDED.is_overseas,
+              role = EXCLUDED.role,
+              batting_hand = EXCLUDED.batting_hand,
+              bowling_style = EXCLUDED.bowling_style,
+              image_url = COALESCE(EXCLUDED.image_url, players.image_url),
+              stats_id = EXCLUDED.stats_id`,
+            [
+              p.name, setName, setOrder, playerOrder, isAccelerated,
+              basePrice, nationality, countryCode, isOverseas,
+              role, battingHand, bowlingStyle, imageUrl, statsId
+            ]
+          );
+        }
         total++;
       }
     }

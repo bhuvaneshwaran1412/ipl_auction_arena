@@ -53,6 +53,7 @@ ALTER TABLE rooms ADD COLUMN IF NOT EXISTS set_order_list JSONB;
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS paused_remaining_ms INTEGER;
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS awards_data JSONB;
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS awards_state JSONB;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS participants (
   id SERIAL PRIMARY KEY,
@@ -89,6 +90,10 @@ CREATE TABLE IF NOT EXISTS room_players (
   sold_price INTEGER,
   original_buyer_team_code TEXT,
   auction_order INTEGER,
+  set_name TEXT,
+  set_order INTEGER,
+  player_order INTEGER,
+  is_accelerated BOOLEAN,
   available_for_trade BOOLEAN NOT NULL DEFAULT FALSE,
   sold_at TIMESTAMPTZ,
   UNIQUE (room_id, player_id)
@@ -96,6 +101,20 @@ CREATE TABLE IF NOT EXISTS room_players (
 
 ALTER TABLE room_players ADD COLUMN IF NOT EXISTS original_buyer_team_code TEXT;
 ALTER TABLE room_players ADD COLUMN IF NOT EXISTS auction_order INTEGER;
+ALTER TABLE room_players ADD COLUMN IF NOT EXISTS set_name TEXT;
+ALTER TABLE room_players ADD COLUMN IF NOT EXISTS set_order INTEGER;
+ALTER TABLE room_players ADD COLUMN IF NOT EXISTS player_order INTEGER;
+ALTER TABLE room_players ADD COLUMN IF NOT EXISTS is_accelerated BOOLEAN;
+
+-- Preserve original set/order snapshot on existing rooms before players catalog updates
+UPDATE room_players rp
+SET set_name = p.set_name,
+    set_order = p.set_order,
+    player_order = p.player_order,
+    is_accelerated = p.is_accelerated
+FROM players p
+WHERE rp.player_id = p.id
+  AND rp.set_name IS NULL;
 
 CREATE TABLE IF NOT EXISTS trades (
   id SERIAL PRIMARY KEY,

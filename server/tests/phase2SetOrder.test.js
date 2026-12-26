@@ -24,10 +24,24 @@ test('Phase 2: Sets & Upcoming list stay in original order (hiding who comes nex
   try {
     const sets1 = r1.sets.map((s) => s.name);
     const sets2 = r2.sets.map((s) => s.name);
-    assert.equal(sets1.length, 31);
+    assert.equal(sets1.length, 37);
     assert.deepEqual(sets1, sets2);
     assert.equal(sets1[0], 'M1');
     assert.equal(sets1[1], 'M2');
+    assert.equal(sets1[sets1.length - 1], 'XUSP1');
+
+    // Verify new set placement applies cleanly (e.g. Devon Conway -> XBA1)
+    const devon = r1.roomPlayers.find((p) => p.name === 'Devon Conway');
+    assert.equal(devon.set_name, 'XBA1');
+    assert.equal(devon.is_accelerated, true);
+
+    // Existing room snapshot preservation: altering r3's snapshotted room_players order keeps r3 independent of new order
+    await query(
+      "UPDATE room_players SET set_name = 'LEGACY1', set_order = 1, player_order = 1 WHERE room_id = $1 AND player_id = $2",
+      [r3.room.id, devon.player_id]
+    );
+    const r3State = await roomManager.getRoomState(r3.room.code);
+    assert.equal(r3State.roomPlayers.find((p) => p.player_id === devon.player_id).set_name, 'LEGACY1');
 
     // Public roomPlayers list (shown in Sets/Upcoming modal) MUST keep original player_order and NOT expose auction_order
     const visibleM1_r1 = r1.roomPlayers.filter((p) => p.set_name === 'M1');

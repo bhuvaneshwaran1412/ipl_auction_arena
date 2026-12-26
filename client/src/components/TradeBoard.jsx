@@ -4,7 +4,6 @@ import {
   Check,
   X,
   RefreshCw,
-  Scale,
   ArrowRight,
   Lock,
   Info
@@ -28,15 +27,35 @@ function computeTeamFinancials({
 }) {
   const givenValue = givingPlayers.reduce((sum, p) => sum + Number(p.sold_price ?? p.original_price ?? 0), 0);
   const receivedValue = receivingPlayers.reduce((sum, p) => sum + Number(p.sold_price ?? p.original_price ?? 0), 0);
-  const netDelta = (givenValue - receivedValue) + (Number(cashReceived || 0) - Number(cashPaid || 0));
+  const cPaid = Number(cashPaid || 0);
+  const cRec = Number(cashReceived || 0);
+
+  let mode = 'player_swap';
+  let netDelta = cRec - cPaid;
+  let buyoutPaid = 0;
+  let buyoutReceived = 0;
+
+  if (givingPlayers.length === 0 && receivingPlayers.length > 0) {
+    mode = 'all_cash_buy';
+    buyoutPaid = receivedValue;
+    netDelta = -receivedValue;
+  } else if (givingPlayers.length > 0 && receivingPlayers.length === 0) {
+    mode = 'all_cash_sale';
+    buyoutReceived = givenValue;
+    netDelta = givenValue;
+  }
+
   const oldPurse = Number(team?.remaining_purse || 0);
   const newPurse = oldPurse + netDelta;
 
   return {
+    mode,
     givenValue,
     receivedValue,
-    cashPaid: Number(cashPaid || 0),
-    cashReceived: Number(cashReceived || 0),
+    buyoutPaid,
+    buyoutReceived,
+    cashPaid: cPaid,
+    cashReceived: cRec,
     netDelta,
     oldPurse,
     newPurse
@@ -97,11 +116,20 @@ function SideSummaryCard({ title, team, givingPlayers, receivingPlayers, financi
                 <span className="font-mono text-slate-400 shrink-0">{formatLakhs(p.sold_price ?? p.original_price)}</span>
               </li>
             ))}
-            {financials.cashPaid > 0 && (
+            {financials.buyoutPaid > 0 && (
+              <li className="flex items-center justify-between gap-2 text-[var(--accent-primary)] font-medium">
+                <span>All-cash buyout</span>
+                <span className="font-mono shrink-0">{formatLakhs(financials.buyoutPaid)}</span>
+              </li>
+            )}
+            {financials.mode === 'player_swap' && financials.cashPaid > 0 && (
               <li className="flex items-center justify-between gap-2 text-amber-400 font-medium">
                 <span>Additional cash</span>
                 <span className="font-mono shrink-0">{formatLakhs(financials.cashPaid)}</span>
               </li>
+            )}
+            {givingPlayers.length === 0 && financials.buyoutPaid === 0 && financials.cashPaid === 0 && (
+              <li className="text-slate-500 italic">None</li>
             )}
           </ul>
         </div>
@@ -115,35 +143,51 @@ function SideSummaryCard({ title, team, givingPlayers, receivingPlayers, financi
                 <span className="font-mono text-emerald-400 shrink-0">{formatLakhs(p.sold_price ?? p.original_price)}</span>
               </li>
             ))}
-            {financials.cashReceived > 0 && (
+            {financials.buyoutReceived > 0 && (
+              <li className="flex items-center justify-between gap-2 text-emerald-400 font-medium">
+                <span>All-cash buyout</span>
+                <span className="font-mono shrink-0">{formatLakhs(financials.buyoutReceived)}</span>
+              </li>
+            )}
+            {financials.mode === 'player_swap' && financials.cashReceived > 0 && (
               <li className="flex items-center justify-between gap-2 text-emerald-400 font-medium">
                 <span>Additional cash</span>
                 <span className="font-mono shrink-0">{formatLakhs(financials.cashReceived)}</span>
               </li>
+            )}
+            {receivingPlayers.length === 0 && financials.buyoutReceived === 0 && financials.cashReceived === 0 && (
+              <li className="text-slate-500 italic">None</li>
             )}
           </ul>
         </div>
       </div>
 
       <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-        <div className="flex justify-between">
-          <span>Player value given:</span>
-          <span className="font-mono text-slate-800 dark:text-slate-200">{formatLakhs(financials.givenValue)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span>Player value received:</span>
-          <span className="font-mono text-slate-800 dark:text-slate-200">{formatLakhs(financials.receivedValue)}</span>
-        </div>
-        {financials.cashPaid > 0 && (
-          <div className="flex justify-between text-amber-400">
-            <span>Additional cash paid:</span>
-            <span className="font-mono">-{formatLakhs(financials.cashPaid)}</span>
-          </div>
-        )}
-        {financials.cashReceived > 0 && (
-          <div className="flex justify-between text-emerald-400">
-            <span>Additional cash received:</span>
-            <span className="font-mono">+{formatLakhs(financials.cashReceived)}</span>
+        {financials.mode === 'player_swap' ? (
+          <>
+            <div className="flex justify-between">
+              <span>Player swap purse diff:</span>
+              <span className="font-mono text-slate-800 dark:text-slate-200">₹0 (User cash only)</span>
+            </div>
+            {financials.cashPaid > 0 && (
+              <div className="flex justify-between text-amber-400">
+                <span>Additional cash paid:</span>
+                <span className="font-mono">-{formatLakhs(financials.cashPaid)}</span>
+              </div>
+            )}
+            {financials.cashReceived > 0 && (
+              <div className="flex justify-between text-emerald-400">
+                <span>Additional cash received:</span>
+                <span className="font-mono">+{formatLakhs(financials.cashReceived)}</span>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="flex justify-between">
+            <span>Bought-price cash transfer:</span>
+            <span className="font-mono text-slate-800 dark:text-slate-200">
+              {financials.buyoutPaid > 0 ? `-${formatLakhs(financials.buyoutPaid)}` : `+${formatLakhs(financials.buyoutReceived)}`}
+            </span>
           </div>
         )}
         <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-main)]">
@@ -237,8 +281,13 @@ export default function TradeBoard({
     [requestPlayerIds, playerMap]
   );
 
-  const offerCash = cashDirection === 'me_to_them' ? cashLakhs : 0;
-  const requestCash = cashDirection === 'them_to_me' ? cashLakhs : 0;
+  const isPlayerSwap = offerPlayerIds.length > 0 && requestPlayerIds.length > 0;
+  const isAllCashTrade =
+    (offerPlayerIds.length === 0 && requestPlayerIds.length > 0) ||
+    (offerPlayerIds.length > 0 && requestPlayerIds.length === 0);
+
+  const offerCash = isPlayerSwap && cashDirection === 'me_to_them' ? cashLakhs : 0;
+  const requestCash = isPlayerSwap && cashDirection === 'them_to_me' ? cashLakhs : 0;
 
   const myPreview = useMemo(
     () =>
@@ -264,26 +313,11 @@ export default function TradeBoard({
     [selectedTarget, requestedPlayers, offeredPlayers, requestCash, offerCash]
   );
 
-  const valueDiff = myPreview.receivedValue - myPreview.givenValue;
-
-  const handleMatchValueDiff = () => {
-    if (valueDiff > 0) {
-      setCashDirection('me_to_them');
-      setCashValue(valueDiff);
-    } else if (valueDiff < 0) {
-      setCashDirection('them_to_me');
-      setCashValue(Math.abs(valueDiff));
-    } else {
-      setCashDirection('none');
-      setCashValue(0);
-    }
-  };
-
   // Pre-flight client validation hint so user understands before clicking send
   const builderWarning = useMemo(() => {
     if (!myTeam || !selectedTarget) return '';
-    if (offerPlayerIds.length === 0 || requestPlayerIds.length === 0) {
-      return 'Select at least 1 player from Your Team and 1 player from Opponent Team (cash-only transfers are not allowed).';
+    if (offerPlayerIds.length === 0 && requestPlayerIds.length === 0) {
+      return 'Select at least 1 player to swap or transfer in an all-cash bought-price trade.';
     }
     const maxSquad = settings?.maxSquad ?? 25;
     const myNewSize = myTeam.squadCount - offeredPlayers.length + requestedPlayers.length;
@@ -424,7 +458,7 @@ export default function TradeBoard({
                 {counteringTradeId ? 'Counteroffer Builder' : 'Trade Builder'}
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Original auction prices move automatically with each player. Add optional cash if needed.
+                Player swaps exchange players with ₹0 purse change unless you add optional cash. One-sided selections trade strictly at bought price.
               </p>
             </div>
             {isFormOpen ? (
@@ -621,22 +655,16 @@ export default function TradeBoard({
                     </div>
                   </div>
 
-                  {/* Step 4: Additional Cash Direction + Amount */}
+                  {/* Step 4: Additional Cash Direction + Amount (Swap only) or All-Cash Buyout notice */}
+                  {isPlayerSwap ? (
                   <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080F1D] p-3 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                         Step 4 · Additional Cash (Optional)
                       </span>
-                      {offerPlayerIds.length > 0 && requestPlayerIds.length > 0 && valueDiff !== 0 && (
-                        <button
-                          type="button"
-                          onClick={handleMatchValueDiff}
-                          className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1"
-                        >
-                          <Scale className="w-3 h-3" />
-                          Equalize Value ({formatLakhs(Math.abs(valueDiff))})
-                        </button>
-                      )}
+                      <span className="text-[11px] text-slate-500">
+                        Default ₹0 · Only user-selected cash moves
+                      </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -720,9 +748,16 @@ export default function TradeBoard({
                       </div>
                     )}
                   </div>
+                  ) : isAllCashTrade ? (
+                  <div className="rounded-lg border border-[var(--accent-tab)]/40 bg-[var(--accent-tab)]/10 p-3 text-xs text-[var(--text-main)] flex items-center justify-between gap-2">
+                    <span>
+                      <strong>All-Cash Trade:</strong> Strictly transfers the traded player(s) bought auction price ({formatLakhs(Math.abs(myPreview.netDelta))}).
+                    </span>
+                  </div>
+                  ) : null}
 
                   {/* Step 5: Complete Clear Trade Summary */}
-                  {offerPlayerIds.length > 0 && requestPlayerIds.length > 0 && (
+                  {(offerPlayerIds.length > 0 || requestPlayerIds.length > 0) && (
                     <div className="space-y-2">
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                         Step 5 · Trade Summary
@@ -817,8 +852,16 @@ export default function TradeBoard({
             const proposerFin =
               tr.status === 'accepted' && tr.proposer_net_delta !== null && tr.proposer_net_delta !== undefined
                 ? {
+                    mode:
+                      offerList.length === 0 && requestList.length > 0
+                        ? 'all_cash_buy'
+                        : requestList.length === 0 && offerList.length > 0
+                        ? 'all_cash_sale'
+                        : 'player_swap',
                     givenValue: tr.offered_players_price || 0,
                     receivedValue: tr.requested_players_price || 0,
+                    buyoutPaid: offerList.length === 0 && requestList.length > 0 ? tr.requested_players_price || 0 : 0,
+                    buyoutReceived: requestList.length === 0 && offerList.length > 0 ? tr.offered_players_price || 0 : 0,
                     cashPaid: tr.offer_cash || 0,
                     cashReceived: tr.request_cash || 0,
                     netDelta: tr.proposer_net_delta,
@@ -836,8 +879,16 @@ export default function TradeBoard({
             const targetFin =
               tr.status === 'accepted' && tr.target_net_delta !== null && tr.target_net_delta !== undefined
                 ? {
+                    mode:
+                      requestList.length === 0 && offerList.length > 0
+                        ? 'all_cash_buy'
+                        : offerList.length === 0 && requestList.length > 0
+                        ? 'all_cash_sale'
+                        : 'player_swap',
                     givenValue: tr.requested_players_price || 0,
                     receivedValue: tr.offered_players_price || 0,
+                    buyoutPaid: requestList.length === 0 && offerList.length > 0 ? tr.offered_players_price || 0 : 0,
+                    buyoutReceived: offerList.length === 0 && requestList.length > 0 ? tr.requested_players_price || 0 : 0,
                     cashPaid: tr.request_cash || 0,
                     cashReceived: tr.offer_cash || 0,
                     netDelta: tr.target_net_delta,

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Send, Smile, Eye, EyeOff } from 'lucide-react';
 import { TEAM_MAP } from '../constants/teams.js';
 
@@ -49,6 +49,107 @@ function renderChatRow(m) {
   );
 }
 
+const ChatInputBar = memo(function ChatInputBar({
+  onSendRef,
+  onSendReactionRef,
+  onToggleReactionsMuteRef,
+  onInputFocusChangeRef,
+  hasReactionsToggle,
+  hasReactionsSend,
+  reactionsMuted
+}) {
+  const inputRef = useRef(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const raw = inputRef.current?.value || '';
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    onSendRef.current?.(trimmed);
+    if (inputRef.current) {
+      inputRef.current.value = '';
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="relative px-2 py-1.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center gap-1.5 shrink-0"
+    >
+      {hasReactionsSend && pickerOpen && (
+        <div className="absolute right-2 bottom-full mb-1.5 z-30 flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1 shadow-xl">
+          {REACTION_EMOJIS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => {
+                onSendReactionRef.current?.(emoji);
+                setPickerOpen(false);
+              }}
+              className="touch-manipulation w-7 h-7 rounded-full hover:bg-[var(--bg-surface)] active:scale-90 flex items-center justify-center text-base transition-transform"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Uncontrolled LTR input prevents Chrome Android GBoard IME composition resets during 80ms auction timer ticks */}
+      <input
+        ref={inputRef}
+        type="text"
+        dir="ltr"
+        defaultValue=""
+        autoComplete="off"
+        enterKeyHint="send"
+        onFocus={() => onInputFocusChangeRef.current?.(true)}
+        onBlur={() => onInputFocusChangeRef.current?.(false)}
+        placeholder="Message room..."
+        maxLength={400}
+        className="flex-1 min-w-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)]/70 focus:outline-none focus:border-[var(--accent-tab)]"
+      />
+
+      {hasReactionsToggle && (
+        <button
+          type="button"
+          onClick={() => onToggleReactionsMuteRef.current?.()}
+          className="touch-manipulation p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center justify-center shrink-0"
+          title={reactionsMuted ? 'Show live reactions' : 'Mute live reactions'}
+          aria-label={reactionsMuted ? 'Show live reactions' : 'Mute live reactions'}
+        >
+          {reactionsMuted ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+        </button>
+      )}
+
+      {hasReactionsSend && (
+        <button
+          type="button"
+          onClick={() => setPickerOpen((v) => !v)}
+          className={`touch-manipulation p-1.5 rounded-lg border flex items-center justify-center shrink-0 transition ${
+            pickerOpen
+              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-black'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--accent-price)] hover:border-[var(--accent-tab)]'
+          }`}
+          title="Emoji reactions"
+          aria-label="Emoji reactions"
+        >
+          <Smile className="w-3.5 h-3.5" />
+        </button>
+      )}
+
+      <button
+        type="submit"
+        onMouseDown={(e) => e.preventDefault()}
+        className="touch-manipulation px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-black font-semibold transition flex items-center justify-center shrink-0"
+        title="Send"
+      >
+        <Send className="w-4 h-4" />
+      </button>
+    </form>
+  );
+});
+
 export default function ChatFeed({
   messages = [],
   onSend,
@@ -56,11 +157,19 @@ export default function ChatFeed({
   reactions = [],
   reactionsMuted = false,
   onToggleReactionsMute,
-  onSendReaction
+  onSendReaction,
+  onInputFocusChange
 }) {
-  const [text, setText] = useState('');
-  const [pickerOpen, setPickerOpen] = useState(false);
   const listRef = useRef(null);
+  const onSendRef = useRef(onSend);
+  const onSendReactionRef = useRef(onSendReaction);
+  const onToggleReactionsMuteRef = useRef(onToggleReactionsMute);
+  const onInputFocusChangeRef = useRef(onInputFocusChange);
+
+  onSendRef.current = onSend;
+  onSendReactionRef.current = onSendReaction;
+  onToggleReactionsMuteRef.current = onToggleReactionsMute;
+  onInputFocusChangeRef.current = onInputFocusChange;
 
   // In compact mobile mode, show only the latest N messages that fit with zero scrolling or clipping
   const candidateMessages = messages.slice(-30);
@@ -100,13 +209,6 @@ export default function ChatFeed({
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [compact, displayedMessages.length]);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!text.trim()) return;
-    onSend(text.trim());
-    setText('');
-  };
 
   return (
     <div
@@ -148,73 +250,15 @@ export default function ChatFeed({
       </div>
 
       {/* Bottom Input Bar — eye & emoji buttons sit neatly inline so they never cover messages */}
-      <form
-        onSubmit={handleSubmit}
-        className="relative px-2 py-1.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center gap-1.5 shrink-0"
-      >
-        {onSendReaction && pickerOpen && (
-          <div className="absolute right-2 bottom-full mb-1.5 z-30 flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1 shadow-xl">
-            {REACTION_EMOJIS.map((emoji) => (
-              <button
-                key={emoji}
-                type="button"
-                onClick={() => {
-                  onSendReaction(emoji);
-                  setPickerOpen(false);
-                }}
-                className="touch-manipulation w-7 h-7 rounded-full hover:bg-[var(--bg-surface)] active:scale-90 flex items-center justify-center text-base transition-transform"
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <input
-          type="text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Message room..."
-          maxLength={400}
-          className="flex-1 min-w-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)]/70 focus:outline-none focus:border-[var(--accent-tab)]"
-        />
-
-        {onToggleReactionsMute && (
-          <button
-            type="button"
-            onClick={onToggleReactionsMute}
-            className="touch-manipulation p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center justify-center shrink-0"
-            title={reactionsMuted ? 'Show live reactions' : 'Mute live reactions'}
-            aria-label={reactionsMuted ? 'Show live reactions' : 'Mute live reactions'}
-          >
-            {reactionsMuted ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-          </button>
-        )}
-
-        {onSendReaction && (
-          <button
-            type="button"
-            onClick={() => setPickerOpen((v) => !v)}
-            className={`touch-manipulation p-1.5 rounded-lg border flex items-center justify-center shrink-0 transition ${
-              pickerOpen
-                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-black'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--accent-price)] hover:border-[var(--accent-tab)]'
-            }`}
-            title="Emoji reactions"
-            aria-label="Emoji reactions"
-          >
-            <Smile className="w-3.5 h-3.5" />
-          </button>
-        )}
-
-        <button
-          type="submit"
-          className="touch-manipulation px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-black font-semibold transition flex items-center justify-center shrink-0"
-          title="Send"
-        >
-          <Send className="w-4 h-4" />
-        </button>
-      </form>
+      <ChatInputBar
+        onSendRef={onSendRef}
+        onSendReactionRef={onSendReactionRef}
+        onToggleReactionsMuteRef={onToggleReactionsMuteRef}
+        onInputFocusChangeRef={onInputFocusChangeRef}
+        hasReactionsToggle={Boolean(onToggleReactionsMute)}
+        hasReactionsSend={Boolean(onSendReaction)}
+        reactionsMuted={reactionsMuted}
+      />
     </div>
   );
 }

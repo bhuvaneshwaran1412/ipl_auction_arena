@@ -40,6 +40,8 @@ class RoomManager {
     this.countdownTimers = new Map();  // roomCode -> Timeout
     this.hostTransferTimers = new Map(); // roomCode -> Timeout
     this.cleanupTimers = new Map();    // roomCode -> Timeout
+    this.idleWaitingTimers = new Map(); // roomCode -> Timeout
+    this.idleSweepInterval = null;
     this.pausedRemainingMs = new Map(); // roomCode -> number
     this.hikeCooldownUntil = new Map(); // roomCode -> epoch ms
   }
@@ -94,7 +96,62 @@ class RoomManager {
     this.clearTimer(this.countdownTimers, roomCode);
     this.clearTimer(this.hostTransferTimers, roomCode);
     this.clearTimer(this.cleanupTimers, roomCode);
+    this.clearTimer(this.idleWaitingTimers, roomCode);
     this.pausedRemainingMs.delete(roomCode);
+  }
+
+  scheduleIdleWaitingCleanup(roomCode, delayMs = AUCTION_CONSTANTS.IDLE_WAITING_ROOM_MS) {
+    const code = roomCode.toUpperCase();
+    this.clearTimer(this.idleWaitingTimers, code);
+    const waitMs = Math.max(500, delayMs);
+    const timer = setTimeout(() => {
+      this._deleteIfIdleUnstarted(code).catch((e) => console.error('Idle waiting room cleanup error:', e));
+    }, waitMs);
+    timer.unref?.();
+    this.idleWaitingTimers.set(code, timer);
+  }
+
+  async touchWaitingRoom(roomCode, roomId) {
+    const code = roomCode.toUpperCase();
+    if (roomId) {
+      await query(
+        "UPDATE rooms SET last_activity_at = NOW() WHERE id = $1 AND status IN ('waiting', 'countdown')",
+        [roomId]
+      );
+    }
+    this.scheduleIdleWaitingCleanup(code, AUCTION_CONSTANTS.IDLE_WAITING_ROOM_MS);
+  }
+
+  async _deleteIfIdleUnstarted(roomCode) {
+    const code = roomCode.toUpperCase();
+    await this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) return;
+      if (room.status !== 'waiting' && room.status !== 'countdown') {
+        this.clearTimer(this.idleWaitingTimers, code);
+        return;
+      }
+      const lastActiveMs = new Date(room.last_activity_at || room.created_at).getTime();
+      const idleMs = Date.now() - lastActiveMs;
+      if (idleMs >= AUCTION_CONSTANTS.IDLE_WAITING_ROOM_MS - 1000) {
+        await this.deleteRoom(code);
+      } else {
+        this.scheduleIdleWaitingCleanup(code, AUCTION_CONSTANTS.IDLE_WAITING_ROOM_MS - idleMs);
+      }
+    });
+  }
+
+  async sweepIdleWaitingRooms() {
+    const cutoff = new Date(Date.now() - AUCTION_CONSTANTS.IDLE_WAITING_ROOM_MS);
+    const res = await query(
+      `SELECT code FROM rooms
+       WHERE status IN ('waiting', 'countdown')
+         AND COALESCE(last_activity_at, created_at) <= $1`,
+      [cutoff]
+    );
+    for (const row of res.rows) {
+      await this._deleteIfIdleUnstarted(row.code).catch((e) => console.error('Sweep idle room error:', e));
+    }
   }
 
   async addSystemMessage(roomId, message, client = pool) {
@@ -111,6 +168,7 @@ class RoomManager {
   }
 
   async getPublicRooms() {
+    await this.sweepIdleWaitingRooms();
     const res = await query(`
       SELECT
         r.id, r.code, r.status, r.created_at, r.settings,
@@ -145,13 +203,17 @@ class RoomManager {
       query(`
         SELECT
           rp.id AS room_player_id, rp.player_id, rp.status, rp.team_code, rp.sold_price, rp.available_for_trade, rp.sold_at,
-          p.name, p.set_name, p.set_order, p.player_order, p.is_accelerated, p.base_price,
-          p.nationality, p.country_code, p.is_overseas, p.role, p.batting_hand, p.bowling_style, p.image_url,
+          p.name,
+          COALESCE(rp.set_name, p.set_name) AS set_name,
+          COALESCE(rp.set_order, p.set_order) AS set_order,
+          COALESCE(rp.player_order, p.player_order) AS player_order,
+          COALESCE(rp.is_accelerated, p.is_accelerated) AS is_accelerated,
+          p.base_price, p.nationality, p.country_code, p.is_overseas, p.role, p.batting_hand, p.bowling_style, p.image_url,
           p.tier, p.score, p.stats_id
         FROM room_players rp
         JOIN players p ON p.id = rp.player_id
         WHERE rp.room_id = $1
-        ORDER BY p.set_order ASC, p.player_order ASC
+        ORDER BY COALESCE(rp.set_order, p.set_order) ASC, COALESCE(rp.player_order, p.player_order) ASC
       `, [room.id]),
       query(
         `SELECT t.*,
@@ -167,7 +229,7 @@ class RoomManager {
          LIMIT 100`,
         [room.id]
       ),
-      query('SELECT * FROM (SELECT * FROM chat_messages WHERE room_id = $1 ORDER BY created_at DESC LIMIT 60) sub ORDER BY created_at ASC', [room.id])
+      query('SELECT * FROM (SELECT * FROM chat_messages WHERE room_id = $1 ORDER BY created_at DESC, id DESC LIMIT 60) sub ORDER BY created_at ASC, id ASC', [room.id])
     ]);
 
     const playersByTeam = {};
@@ -278,9 +340,9 @@ class RoomManager {
       code = generateRoomCode();
     }
 
-    // Keep original set order (M1 -> M2 -> BA1 ... -> FA6); shuffle ONLY players inside each set
+    // Keep current set order (M1..XUSP1); shuffle ONLY players inside each set, and snapshot onto room_players
     const playersMetaRes = await query(
-      'SELECT id, set_name, set_order, player_order FROM players ORDER BY set_order ASC, player_order ASC'
+      'SELECT id, set_name, set_order, player_order, is_accelerated FROM players ORDER BY set_order ASC, player_order ASC'
     );
     const bySet = new Map();
     for (const p of playersMetaRes.rows) {
@@ -289,11 +351,19 @@ class RoomManager {
     }
     const orderedPlayerIds = [];
     const orderedPositions = [];
+    const orderedSetNames = [];
+    const orderedSetOrders = [];
+    const orderedPlayerOrders = [];
+    const orderedIsAccelerated = [];
     for (const [, list] of bySet.entries()) {
       const shuffled = shuffleArray(list);
       shuffled.forEach((p, idx) => {
         orderedPlayerIds.push(p.id);
         orderedPositions.push(idx + 1);
+        orderedSetNames.push(p.set_name);
+        orderedSetOrders.push(p.set_order);
+        orderedPlayerOrders.push(p.player_order);
+        orderedIsAccelerated.push(Boolean(p.is_accelerated));
       });
     }
 
@@ -330,10 +400,10 @@ class RoomManager {
 
       if (orderedPlayerIds.length > 0) {
         await client.query(
-          `INSERT INTO room_players (room_id, player_id, status, auction_order)
-           SELECT $1, pid, 'upcoming', pos
-           FROM UNNEST($2::int[], $3::int[]) AS t(pid, pos)`,
-          [room.id, orderedPlayerIds, orderedPositions]
+          `INSERT INTO room_players (room_id, player_id, status, auction_order, set_name, set_order, player_order, is_accelerated)
+           SELECT $1, pid, 'upcoming', pos, sname, sorder, porder, iacc
+           FROM UNNEST($2::int[], $3::int[], $4::text[], $5::int[], $6::int[], $7::boolean[]) AS t(pid, pos, sname, sorder, porder, iacc)`,
+          [room.id, orderedPlayerIds, orderedPositions, orderedSetNames, orderedSetOrders, orderedPlayerOrders, orderedIsAccelerated]
         );
       }
 
@@ -343,6 +413,7 @@ class RoomManager {
       await this.addSystemMessage(room.id, `${cleanName} created the room.`, client);
     });
 
+    this.scheduleIdleWaitingCleanup(code);
     return this.getRoomState(code);
   }
 
@@ -408,6 +479,9 @@ class RoomManager {
       }
 
       const state = await this.getRoomState(code);
+      if (room.status === 'waiting' || room.status === 'countdown') {
+        await this.touchWaitingRoom(code, room.id);
+      }
       if (this.io && state) {
         this.io.to(code).emit('room:state', state);
       }
@@ -581,6 +655,9 @@ class RoomManager {
       if (occupiedRes.rows[0].cnt === AUCTION_CONSTANTS.MAX_TEAMS && room.status === 'waiting') {
         await this.beginAutoStartCountdown(code, room.id);
       }
+      if (room.status === 'waiting' || room.status === 'countdown') {
+        await this.touchWaitingRoom(code, room.id);
+      }
 
       await this.broadcastState(code);
     });
@@ -617,6 +694,9 @@ class RoomManager {
         this.clearTimer(this.countdownTimers, code);
         await query("UPDATE rooms SET status = 'waiting', phase_ends_at = NULL WHERE id = $1", [room.id]);
         await this.addSystemMessage(room.id, 'Auto-start countdown cancelled because a team became available.');
+      }
+      if (room.status === 'waiting' || room.status === 'countdown') {
+        await this.touchWaitingRoom(code, room.id);
       }
 
       await this.broadcastState(code);
@@ -699,6 +779,9 @@ class RoomManager {
         await this.addSystemMessage(room.id, `${target.username} was appointed as Co-Host.`);
       }
 
+      if (room.status === 'waiting' || room.status === 'countdown') {
+        await this.touchWaitingRoom(code, room.id);
+      }
       await this.broadcastState(code);
     });
   }
@@ -751,6 +834,9 @@ class RoomManager {
           sessionId: targetSessionId,
           deviceId: target.device_id || null
         });
+      }
+      if (room.status === 'waiting' || room.status === 'countdown') {
+        await this.touchWaitingRoom(code, room.id);
       }
       await this.broadcastState(code);
       return { kickedSessionId: targetSessionId, kickedDeviceId: target.device_id || null };
@@ -822,6 +908,9 @@ class RoomManager {
         lateJoin
       };
       await query('UPDATE rooms SET settings = $1 WHERE id = $2', [JSON.stringify(newSettings), room.id]);
+      if (room.status === 'waiting' || room.status === 'countdown') {
+        await this.touchWaitingRoom(code, room.id);
+      }
       await this.addSystemMessage(
         room.id,
         `Room settings updated (Timer: ${bidTimerSec}s, Squad: ${minSquad}-${maxSquad}${maxPlayerPrice > 0 ? `, Max/Player: ₹${maxPlayerPrice / 100} Cr` : ''}, 15Cr+: ${max15CrPlayers > 0 ? max15CrPlayers : 'Off'}, 20Cr+: ${max20CrPlayers > 0 ? max20CrPlayers : 'Off'}, Late Join: ${lateJoin ? 'On' : 'Off'}).`
@@ -861,6 +950,7 @@ class RoomManager {
   }
 
   async _startAuctionInternal(room) {
+    this.clearTimer(this.idleWaitingTimers, room.code);
     await query("UPDATE rooms SET status = 'live' WHERE id = $1", [room.id]);
     await this.addSystemMessage(room.id, 'Auction started! Good luck to all franchises.');
     if (this.io) this.io.to(room.code).emit('auction:started');
@@ -875,11 +965,16 @@ class RoomManager {
 
     // 1. Try next upcoming player (original set order, randomized player order inside set)
     let nextRes = await query(`
-      SELECT rp.id AS room_player_id, p.*
+      SELECT rp.id AS room_player_id,
+             p.*,
+             COALESCE(rp.set_name, p.set_name) AS set_name,
+             COALESCE(rp.set_order, p.set_order) AS set_order,
+             COALESCE(rp.player_order, p.player_order) AS player_order,
+             COALESCE(rp.is_accelerated, p.is_accelerated) AS is_accelerated
       FROM room_players rp
       JOIN players p ON p.id = rp.player_id
       WHERE rp.room_id = $1 AND rp.status = 'upcoming'
-      ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
+      ORDER BY COALESCE(rp.set_order, p.set_order) ASC, COALESCE(rp.auction_order, rp.player_order, p.player_order) ASC
       LIMIT 1
     `, [room.id]);
 
@@ -891,11 +986,16 @@ class RoomManager {
     } else if (room.auction_phase === 'normal' || room.auction_phase === 'accelerated') {
       // 2. Move to Unsold Round if any unsold players exist
       const unsoldRes = await query(`
-        SELECT rp.id AS room_player_id, p.*
+        SELECT rp.id AS room_player_id,
+               p.*,
+               COALESCE(rp.set_name, p.set_name) AS set_name,
+               COALESCE(rp.set_order, p.set_order) AS set_order,
+               COALESCE(rp.player_order, p.player_order) AS player_order,
+               COALESCE(rp.is_accelerated, p.is_accelerated) AS is_accelerated
         FROM room_players rp
         JOIN players p ON p.id = rp.player_id
         WHERE rp.room_id = $1 AND rp.status = 'unsold'
-        ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
+        ORDER BY COALESCE(rp.set_order, p.set_order) ASC, COALESCE(rp.auction_order, rp.player_order, p.player_order) ASC
       `, [room.id]);
 
       if (unsoldRes.rows.length > 0) {
@@ -931,11 +1031,16 @@ class RoomManager {
             `Minimum Squad Completion Phase: Only teams below ${minSquad} players may bid.`
           );
           nextRes = await query(`
-            SELECT rp.id AS room_player_id, p.*
+            SELECT rp.id AS room_player_id,
+                   p.*,
+                   COALESCE(rp.set_name, p.set_name) AS set_name,
+                   COALESCE(rp.set_order, p.set_order) AS set_order,
+                   COALESCE(rp.player_order, p.player_order) AS player_order,
+                   COALESCE(rp.is_accelerated, p.is_accelerated) AS is_accelerated
             FROM room_players rp
             JOIN players p ON p.id = rp.player_id
             WHERE rp.room_id = $1 AND rp.status = 'upcoming'
-            ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
+            ORDER BY COALESCE(rp.set_order, p.set_order) ASC, COALESCE(rp.auction_order, rp.player_order, p.player_order) ASC
             LIMIT 1
           `, [room.id]);
         }
@@ -992,10 +1097,12 @@ class RoomManager {
       const baseRes = await query(
         `SELECT r.*,
                 pt.team_code AS p_team_code,
-                pl.id AS pl_id, pl.base_price AS pl_base_price, pl.is_overseas AS pl_is_overseas, pl.is_accelerated AS pl_is_accelerated
+                pl.id AS pl_id, pl.base_price AS pl_base_price, pl.is_overseas AS pl_is_overseas,
+                COALESCE(rp.is_accelerated, pl.is_accelerated) AS pl_is_accelerated
          FROM rooms r
          LEFT JOIN participants pt ON pt.room_id = r.id AND pt.session_id = $2
          LEFT JOIN players pl ON pl.id = r.current_player_id
+         LEFT JOIN room_players rp ON rp.room_id = r.id AND rp.player_id = r.current_player_id
          WHERE r.code = $1`,
         [code, sessionId]
       );
@@ -1181,7 +1288,7 @@ class RoomManager {
          FROM room_players rp
          JOIN players p ON p.id = rp.player_id
          WHERE rp.room_id = $1 AND rp.status = 'upcoming'
-         ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
+         ORDER BY COALESCE(rp.set_order, p.set_order) ASC, COALESCE(rp.auction_order, rp.player_order, p.player_order) ASC
          LIMIT 1`,
         [outcome.type === 'sold' || outcome.type === 'unsold' ? (await this.getRoomByCode(code))?.id : null]
       );
@@ -1389,7 +1496,13 @@ class RoomManager {
         throw new Error('No active player bidding to restart.');
       }
 
-      const playerRes = await query('SELECT * FROM players WHERE id = $1', [room.current_player_id]);
+      const playerRes = await query(
+        `SELECT p.*, COALESCE(rp.is_accelerated, p.is_accelerated) AS is_accelerated
+         FROM players p
+         LEFT JOIN room_players rp ON rp.room_id = $2 AND rp.player_id = p.id
+         WHERE p.id = $1`,
+        [room.current_player_id, room.id]
+      );
       const currentPlayer = playerRes.rows[0];
       if (!currentPlayer) throw new Error('Active player not found.');
 
@@ -1442,7 +1555,7 @@ class RoomManager {
 
       await withTransaction(async (client) => {
         const rpRes = await client.query(
-          `SELECT rp.*, p.name, p.set_name
+          `SELECT rp.*, p.name, COALESCE(rp.set_name, p.set_name) AS set_name
            FROM room_players rp
            JOIN players p ON p.id = rp.player_id
            WHERE rp.room_id = $1 AND rp.player_id = $2
@@ -1865,11 +1978,16 @@ class RoomManager {
             ...(lockedTrade.request_cash > 0 ? [formatLakhs(lockedTrade.request_cash)] : [])
           ].join(' + ');
 
-          await this.addSystemMessage(
-            room.id,
-            `${pCity} traded ${offerSummaryText} for ${requestSummaryText} with ${tCity}.`,
-            client
-          );
+          let tradeChatMsg;
+          if (offerPlayersSnapshot.length === 0 && requestPlayersSnapshot.length > 0) {
+            tradeChatMsg = `${pCity} acquired ${requestSummaryText} from ${tCity} in an all-cash trade (${formatLakhs(requestedPlayersPrice)}).`;
+          } else if (requestPlayersSnapshot.length === 0 && offerPlayersSnapshot.length > 0) {
+            tradeChatMsg = `${pCity} sold ${offerSummaryText} to ${tCity} in an all-cash trade (${formatLakhs(offeredPlayersPrice)}).`;
+          } else {
+            tradeChatMsg = `${pCity} traded ${offerSummaryText} for ${requestSummaryText} with ${tCity}.`;
+          }
+
+          await this.addSystemMessage(room.id, tradeChatMsg, client);
         });
 
         await this.broadcastState(code);
@@ -1940,6 +2058,9 @@ class RoomManager {
       [room.id, sessionId, p.username, p.team_code, cleanMsg]
     );
 
+    if (room.status === 'waiting' || room.status === 'countdown') {
+      await this.touchWaitingRoom(code, room.id);
+    }
     if (this.io) {
       this.io.to(code).emit('chat:message', res.rows[0]);
     }
@@ -1980,12 +2101,25 @@ class RoomManager {
    * after a server restart so live/paused rooms recover seamlessly and atomically.
    */
   async recoverActiveTimers() {
+    await this.sweepIdleWaitingRooms();
+    if (!this.idleSweepInterval) {
+      this.idleSweepInterval = setInterval(() => {
+        this.sweepIdleWaitingRooms().catch((e) => console.error('Periodic idle room sweep error:', e));
+      }, 60 * 1000);
+      this.idleSweepInterval.unref?.();
+    }
+
     const res = await query(
-      "SELECT * FROM rooms WHERE status IN ('countdown', 'live', 'paused', 'results') OR cleanup_at IS NOT NULL"
+      "SELECT * FROM rooms WHERE status IN ('waiting', 'countdown', 'live', 'paused', 'results') OR cleanup_at IS NOT NULL"
     );
 
     const now = Date.now();
     for (const room of res.rows) {
+      if (room.status === 'waiting' || room.status === 'countdown') {
+        const lastActiveMs = new Date(room.last_activity_at || room.created_at).getTime();
+        const remainingIdleMs = AUCTION_CONSTANTS.IDLE_WAITING_ROOM_MS - (now - lastActiveMs);
+        this.scheduleIdleWaitingCleanup(room.code, Math.max(1000, remainingIdleMs));
+      }
       if (room.cleanup_at) {
         const delay = Math.max(500, new Date(room.cleanup_at).getTime() - now);
         const timer = setTimeout(() => {

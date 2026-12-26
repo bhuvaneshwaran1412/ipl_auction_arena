@@ -130,10 +130,10 @@ async function getOwner(roomId, playerId) {
   return res.rows[0];
 }
 
-test('Scenario 1 & 6: Mandatory Gill (₹33 Cr) ⇄ Kohli (₹2.3 Cr) swap + exact reverse trade', async () => {
+test('Scenario 1 & 6: Player-for-player swap keeps purses unchanged (0 diff) + reverse trade', async () => {
   const ctx = await setupRoom();
   try {
-    // 1. Player for player: SRH proposes Kohli (230L) for Gill (3300L); CSK accepts
+    // 1. Player for player: SRH proposes Kohli (230L) for Gill (3300L) with 0 cash; CSK accepts
     await roomManager.proposeTrade({
       roomCode: ctx.code,
       sessionId: ctx.srhSession,
@@ -151,16 +151,16 @@ test('Scenario 1 & 6: Mandatory Gill (₹33 Cr) ⇄ Kohli (₹2.3 Cr) swap + exa
       action: 'accept'
     });
 
-    // CSK: 8500 + 3300 - 230 = 11570L (+30.7 Cr); SRH: 11770 + 230 - 3300 = 8700L (-30.7 Cr)
+    // No money moves automatically on player-for-player swaps; bought prices stay attached to players
     let purses = await getPurses(ctx.roomId);
-    assert.equal(purses.CSK.remaining_purse, 11570);
-    assert.equal(purses.SRH.remaining_purse, 8700);
+    assert.equal(purses.CSK.remaining_purse, 8500);
+    assert.equal(purses.SRH.remaining_purse, 11770);
     assert.equal((await getOwner(ctx.roomId, ctx.pGill)).team_code, 'SRH');
     assert.equal((await getOwner(ctx.roomId, ctx.pGill)).sold_price, 3300);
     assert.equal((await getOwner(ctx.roomId, ctx.pKohli)).team_code, 'CSK');
     assert.equal((await getOwner(ctx.roomId, ctx.pKohli)).sold_price, 230);
 
-    // 6. Reverse trade: SRH proposes Gill (3300L) back for Kohli (230L); CSK accepts
+    // 6. Reverse trade: SRH proposes Gill back for Kohli; CSK accepts
     await roomManager.proposeTrade({
       roomCode: ctx.code,
       sessionId: ctx.srhSession,
@@ -178,7 +178,6 @@ test('Scenario 1 & 6: Mandatory Gill (₹33 Cr) ⇄ Kohli (₹2.3 Cr) swap + exa
       action: 'accept'
     });
 
-    // Both return to exact initial purses (CSK 8500L, SRH 11770L)
     purses = await getPurses(ctx.roomId);
     assert.equal(purses.CSK.remaining_purse, 8500);
     assert.equal(purses.SRH.remaining_purse, 11770);
@@ -189,10 +188,10 @@ test('Scenario 1 & 6: Mandatory Gill (₹33 Cr) ⇄ Kohli (₹2.3 Cr) swap + exa
   }
 });
 
-test('Scenario 2 & 3: Gill ₹33 Cr + ₹2 Cr cash ⇄ Kohli ₹2.3 Cr, and Player for Player + Cash', async () => {
+test('Scenario 2 & 3: Optional user cash moves cleanly in either direction, and All-Cash buyout strictly transfers bought price', async () => {
   const ctx = await setupRoom();
   try {
-    // 2. Player + Cash for Player: CSK gives Gill (3300) + 200L cash for SRH's Kohli (230)
+    // 2. Player + Cash for Player: CSK gives Gill + 200L cash for SRH's Kohli
     await roomManager.proposeTrade({
       roomCode: ctx.code,
       sessionId: ctx.cskSession,
@@ -210,13 +209,12 @@ test('Scenario 2 & 3: Gill ₹33 Cr + ₹2 Cr cash ⇄ Kohli ₹2.3 Cr, and Play
       action: 'accept'
     });
 
-    // CSK net: +3300 - 230 - 200 = +2870L -> 8500 + 2870 = 11370L (₹113.7 Cr)
-    // SRH net: +230 - 3300 + 200 = -2870L -> 11770 - 2870 = 8900L (₹89 Cr)
+    // Only user cash moves: CSK 8500 - 200 = 8300; SRH 11770 + 200 = 11970
     let purses = await getPurses(ctx.roomId);
-    assert.equal(purses.CSK.remaining_purse, 11370);
-    assert.equal(purses.SRH.remaining_purse, 8900);
+    assert.equal(purses.CSK.remaining_purse, 8300);
+    assert.equal(purses.SRH.remaining_purse, 11970);
 
-    // 3. Player for Player + Cash: SRH now gives Gill (3300) for CSK's Kohli (230) + 500L cash
+    // 3. Player for Player + Cash: SRH gives Gill back for CSK's Kohli + 500L cash
     await roomManager.proposeTrade({
       roomCode: ctx.code,
       sessionId: ctx.srhSession,
@@ -234,25 +232,63 @@ test('Scenario 2 & 3: Gill ₹33 Cr + ₹2 Cr cash ⇄ Kohli ₹2.3 Cr, and Play
       action: 'accept'
     });
 
-    // SRH net: +3300 - 230 + 500 = +3570L -> 8900 + 3570 = 12470L (12000 + net 470 cash? Let's verify: CSK gave +200 first then +500? Wait: CSK spent -3070 + 3070 = 0 on players, -200 -500 = -700 on cash -> 8500 - 700 = 7800L; SRH: 11770 + 700 = 12470L)
+    // CSK: 8300 - 500 = 7800; SRH: 11970 + 500 = 12470
     purses = await getPurses(ctx.roomId);
     assert.equal(purses.CSK.remaining_purse, 7800);
     assert.equal(purses.SRH.remaining_purse, 12470);
+
+    // All-Cash buyout: MI wants CSK's Gill (bought for 3300L) with 0 players offered
+    await roomManager.proposeTrade({
+      roomCode: ctx.code,
+      sessionId: ctx.miSession,
+      targetTeam: 'CSK',
+      offerPlayerIds: [],
+      offerCash: 0,
+      requestPlayerIds: [ctx.pGill],
+      requestCash: 0
+    });
+    pending = await query("SELECT id FROM trades WHERE room_id = $1 AND status = 'pending'", [ctx.roomId]);
+    await roomManager.respondTrade({
+      roomCode: ctx.code,
+      sessionId: ctx.cskSession,
+      tradeId: pending.rows[0].id,
+      action: 'accept'
+    });
+
+    // Strictly bought price (3300L): MI pays 3300 (11500 -> 8200), CSK receives 3300 (7800 -> 11100)
+    purses = await getPurses(ctx.roomId);
+    assert.equal(purses.MI.remaining_purse, 8200);
+    assert.equal(purses.CSK.remaining_purse, 11100);
+    assert.equal((await getOwner(ctx.roomId, ctx.pGill)).team_code, 'MI');
+
+    // Custom cash on 1-sided buyout is rejected
+    await assert.rejects(
+      () =>
+        roomManager.proposeTrade({
+          roomCode: ctx.code,
+          sessionId: ctx.cskSession,
+          targetTeam: 'MI',
+          offerPlayerIds: [],
+          offerCash: 100,
+          requestPlayerIds: [ctx.pRohit],
+          requestCash: 0
+        }),
+      /strictly use the traded player/i
+    );
   } finally {
     await roomManager.deleteRoom(ctx.code);
   }
 });
 
-test('Scenario 4 & 5: Multiple players for multiple players (+ cash in either direction)', async () => {
-  // Pure math verification for Example 4 & Type 4
+test('Scenario 4 & 5: Multiple players for multiple players (+ optional cash only)', async () => {
   const multiNoCash = calculateTradeSettlement({
     offeredPlayers: [{ sold_price: 2000 }, { sold_price: 1000 }],
     requestedPlayers: [{ sold_price: 1500 }, { sold_price: 500 }],
     offerCash: 0,
     requestCash: 0
   });
-  assert.equal(multiNoCash.proposerNetDelta, 1000);
-  assert.equal(multiNoCash.targetNetDelta, -1000);
+  assert.equal(multiNoCash.proposerNetDelta, 0);
+  assert.equal(multiNoCash.targetNetDelta, 0);
 
   const multiWithCash = calculateTradeSettlement({
     offeredPlayers: [{ sold_price: 2000 }, { sold_price: 1000 }],
@@ -260,8 +296,8 @@ test('Scenario 4 & 5: Multiple players for multiple players (+ cash in either di
     offerCash: 300,
     requestCash: 0
   });
-  assert.equal(multiWithCash.proposerNetDelta, 700);
-  assert.equal(multiWithCash.targetNetDelta, -700);
+  assert.equal(multiWithCash.proposerNetDelta, -300);
+  assert.equal(multiWithCash.targetNetDelta, 300);
 
   // End-to-end DB execution of 2-for-2 + cash
   const ctx = await setupRoom();
@@ -290,17 +326,16 @@ test('Scenario 4 & 5: Multiple players for multiple players (+ cash in either di
       tradeId: pending.rows[0].id,
       action: 'accept'
     });
-    // CSK gives 2000, receives 1500, pays 300 -> +200L -> 8500 + 200 = 8700
-    // SRH gives 1500, receives 2000, receives 300 -> -200L -> 11770 - 200 = 11570
+    // Only 300L cash moves: CSK 8500 - 300 = 8200, SRH 11770 + 300 = 12070
     const purses = await getPurses(ctx.roomId);
-    assert.equal(purses.CSK.remaining_purse, 8700);
-    assert.equal(purses.SRH.remaining_purse, 11570);
+    assert.equal(purses.CSK.remaining_purse, 8200);
+    assert.equal(purses.SRH.remaining_purse, 12070);
   } finally {
     await roomManager.deleteRoom(ctx.code);
   }
 });
 
-test('Scenario 7 & 8: 3+ hops across CSK -> SRH -> MI -> CSK and post-auction trading in results mode', async () => {
+test('Scenario 7 & 8: 3+ hops across CSK -> SRH -> MI -> CSK preserve original player bought price & allow post-auction trading', async () => {
   const ctx = await setupRoom();
   try {
     // Hop 1 (during live): CSK gives Gill (3300) for SRH Kohli (230)
@@ -319,7 +354,7 @@ test('Scenario 7 & 8: 3+ hops across CSK -> SRH -> MI -> CSK and post-auction tr
     const afterEndState = await roomManager.getRoomState(ctx.code);
     assert.equal(afterEndState.room.status, 'results');
 
-    // Hop 2 (after auction completion!): SRH trades Gill (3300) to MI for Rohit (500)
+    // Hop 2 (after auction completion!): SRH trades Gill to MI for Rohit
     await roomManager.proposeTrade({
       roomCode: ctx.code,
       sessionId: ctx.srhSession,
@@ -330,7 +365,7 @@ test('Scenario 7 & 8: 3+ hops across CSK -> SRH -> MI -> CSK and post-auction tr
     pending = await query("SELECT id FROM trades WHERE room_id = $1 AND status = 'pending'", [ctx.roomId]);
     await roomManager.respondTrade({ roomCode: ctx.code, sessionId: ctx.miSession, tradeId: pending.rows[0].id, action: 'accept' });
 
-    // Hop 3 (after auction completion!): MI trades Gill (3300) back to CSK for Kohli (230)
+    // Hop 3 (after auction completion!): MI trades Gill back to CSK for Kohli
     await roomManager.proposeTrade({
       roomCode: ctx.code,
       sessionId: ctx.miSession,
@@ -341,13 +376,11 @@ test('Scenario 7 & 8: 3+ hops across CSK -> SRH -> MI -> CSK and post-auction tr
     pending = await query("SELECT id FROM trades WHERE room_id = $1 AND status = 'pending'", [ctx.roomId]);
     await roomManager.respondTrade({ roomCode: ctx.code, sessionId: ctx.cskSession, tradeId: pending.rows[0].id, action: 'accept' });
 
-    // Final ownership: CSK owns Gill (3300) & Spare (200) -> purse 8500!
-    // SRH owns Rohit (500) -> purse 12000 - 500 = 11500!
-    // MI owns Kohli (230) -> purse 12000 - 230 = 11770!
+    // Purses unchanged across zero-cash swaps, original price preserved on Gill (3300)
     const purses = await getPurses(ctx.roomId);
     assert.equal(purses.CSK.remaining_purse, 8500);
-    assert.equal(purses.SRH.remaining_purse, 11500);
-    assert.equal(purses.MI.remaining_purse, 11770);
+    assert.equal(purses.SRH.remaining_purse, 11770);
+    assert.equal(purses.MI.remaining_purse, 11500);
     assert.equal((await getOwner(ctx.roomId, ctx.pGill)).team_code, 'CSK');
     assert.equal((await getOwner(ctx.roomId, ctx.pGill)).sold_price, 3300);
 
@@ -360,10 +393,10 @@ test('Scenario 7 & 8: 3+ hops across CSK -> SRH -> MI -> CSK and post-auction tr
   }
 });
 
-test('Scenarios 9, 10, 11: Insufficient purse, Overseas limit (>8), and Squad size limit validation', async () => {
+test('Scenarios 9, 10, 11: Insufficient purse (all-cash & cash diff), Overseas limit (>8), and Squad size limit validation', async () => {
   const ctx = await setupRoom();
   try {
-    // 9. Insufficient purse: lower SRH purse to 1000L so it cannot acquire Gill (3300L) for Kohli (230L)
+    // 9. Insufficient purse on all-cash buyout: lower SRH purse to 1000L so it cannot buy Gill (3300L)
     await query("UPDATE room_teams SET remaining_purse = 1000 WHERE room_id = $1 AND team_code = 'SRH'", [ctx.roomId]);
     await assert.rejects(
       () =>
@@ -371,7 +404,7 @@ test('Scenarios 9, 10, 11: Insufficient purse, Overseas limit (>8), and Squad si
           roomCode: ctx.code,
           sessionId: ctx.srhSession,
           targetTeam: 'CSK',
-          offerPlayerIds: [ctx.pKohli],
+          offerPlayerIds: [],
           requestPlayerIds: [ctx.pGill]
         }),
       /enough purse/i
@@ -478,10 +511,10 @@ test('Scenarios 12, 13, 14, 15: Reject, Counteroffer, Concurrent Duplicate Accep
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     assert.equal(results.filter((r) => r.status === 'rejected').length, 1);
 
-    // CSK: 8500 + 3300 - 230 + 200 = 11770L; SRH: 11770 + 230 - 3300 - 200 = 8500L
+    // Cash settles strictly by user cash: CSK 8500 + 200 = 8700L; SRH 11770 - 200 = 11570L
     const purses = await getPurses(ctx.roomId);
-    assert.equal(purses.CSK.remaining_purse, 11770);
-    assert.equal(purses.SRH.remaining_purse, 8500);
+    assert.equal(purses.CSK.remaining_purse, 8700);
+    assert.equal(purses.SRH.remaining_purse, 11570);
 
     // Exactly 1 trade_transactions row
     const txRes = await query('SELECT * FROM trade_transactions WHERE room_id = $1', [ctx.roomId]);
@@ -503,7 +536,7 @@ test('Scenarios 12, 13, 14, 15: Reject, Counteroffer, Concurrent Duplicate Accep
       action: 'reject'
     });
     const afterRej = await getPurses(ctx.roomId);
-    assert.equal(afterRej.CSK.remaining_purse, 11770);
+    assert.equal(afterRej.CSK.remaining_purse, 8700);
     assert.equal(afterRej.MI.remaining_purse, 11500);
     assert.equal((await getOwner(ctx.roomId, ctx.pRohit)).team_code, 'MI');
   } finally {
@@ -550,15 +583,16 @@ test('Phase 1: getRoomState returns consistent Purse Left, Net Spent (120 Cr - L
     csk = st.teams.find((t) => t.team_code === 'CSK');
     srh = st.teams.find((t) => t.team_code === 'SRH');
 
-    assert.equal(csk.remaining_purse, 10070);
-    assert.equal(csk.netSpent, 1930);
-    assert.equal(csk.spent_purse, 1930);
+    // Only 500L cash moves from CSK -> SRH
+    assert.equal(csk.remaining_purse, 7000);
+    assert.equal(csk.netSpent, 5000);
+    assert.equal(csk.spent_purse, 5000);
     assert.equal(csk.squadValue, 1430);
     assert.equal(csk.overseasCount, 1);
 
-    assert.equal(srh.remaining_purse, 9200);
-    assert.equal(srh.netSpent, 2800);
-    assert.equal(srh.spent_purse, 2800);
+    assert.equal(srh.remaining_purse, 12270);
+    assert.equal(srh.netSpent, -270);
+    assert.equal(srh.spent_purse, -270);
     assert.equal(srh.squadValue, 3300);
   } finally {
     await roomManager.deleteRoom(ctx.code);

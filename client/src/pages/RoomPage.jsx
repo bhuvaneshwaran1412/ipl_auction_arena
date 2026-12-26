@@ -50,6 +50,10 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const [vpHeight, setVpHeight] = useState(() =>
     typeof window !== 'undefined' ? (window.visualViewport?.height || window.innerHeight) : null
   );
+  const [vpOffsetTop, setVpOffsetTop] = useState(() =>
+    typeof window !== 'undefined' ? (window.visualViewport?.offsetTop || 0) : 0
+  );
+  const [chatInputFocused, setChatInputFocused] = useState(false);
   const menuRef = useRef(null);
   const [recentBids, setRecentBids] = useState([]);
   const [copied, setCopied] = useState(false);
@@ -83,6 +87,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     const updateViewport = () => {
       setIsMobile(window.innerWidth < 1024);
       setVpHeight(window.visualViewport?.height || window.innerHeight);
+      setVpOffsetTop(window.visualViewport?.offsetTop || 0);
     };
     updateViewport();
     window.addEventListener('resize', updateViewport);
@@ -806,11 +811,23 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     hikeCooldownMs: room.hikeCooldownMs || 0
   };
 
+  const isKeyboardOpen =
+    isMobile &&
+    (chatInputFocused ||
+      (vpHeight !== null && typeof window !== 'undefined' && window.innerHeight - vpHeight > 140));
+  const hideDockForChatKeyboard = isKeyboardOpen && mobileSubTab === 'chat' && activeTab === 'auction';
+
   return (
     <div
       style={
         isLiveOrPaused && isMobile && vpHeight
-          ? { height: `${Math.max(320, vpHeight - 44)}px` }
+          ? isKeyboardOpen
+            ? {
+                top: `${Math.max(0, vpOffsetTop)}px`,
+                height: `${Math.max(240, vpHeight)}px`,
+                zIndex: 40
+              }
+            : { height: `${Math.max(320, vpHeight - 44)}px` }
           : undefined
       }
       className={`max-w-6xl mx-auto px-2.5 sm:px-5 animate-enter ${
@@ -1092,6 +1109,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
               {/* DESIGN A: LIVE / PAUSED AUCTION (Hero Stage + Flexible Middle + Sticky Bottom Thumb Dock) */}
               {isLiveOrPaused && (
                 <>
+                  {(!hideDockForChatKeyboard || (vpHeight && vpHeight >= 360)) && (
                   <div className="shrink-0 space-y-1.5">
                     {watchlistBanner && (
                       <button
@@ -1142,6 +1160,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                       <BidDock {...dockProps} />
                     </div>
                   </div>
+                  )}
 
                   {/* Mobile Middle Flexible Tabs & Stream (Zero Page/Chat Scroll, Flush Input + BidDock) */}
                   <div className="lg:hidden flex-1 min-h-0 flex flex-col">
@@ -1180,6 +1199,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                           compact
                           messages={chatMessages}
                           onSend={(message) => handleAction('chat:send', { message })}
+                          onInputFocusChange={setChatInputFocused}
                           {...chatReactionProps}
                         />
                       )}
@@ -1229,10 +1249,12 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                     </div>
                   </div>
 
-                  {/* Mobile Flush Bid Dock — sits immediately below Chat/Tabs with zero gap */}
-                  <div className="lg:hidden shrink-0 -mx-2.5 sm:-mx-5 shadow-[0_-6px_18px_rgba(0,0,0,0.3)]">
-                    <BidDock {...dockProps} />
-                  </div>
+                  {/* Mobile Flush Bid Dock — sits immediately below Chat/Tabs; hides temporarily while mobile keyboard is open on Chat */}
+                  {!hideDockForChatKeyboard && (
+                    <div className="lg:hidden shrink-0 -mx-2.5 sm:-mx-5 shadow-[0_-6px_18px_rgba(0,0,0,0.3)]">
+                      <BidDock {...dockProps} />
+                    </div>
+                  )}
                 </>
               )}
             </>

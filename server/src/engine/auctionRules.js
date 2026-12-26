@@ -140,11 +140,36 @@ export function calculateTradeSettlement({
 }) {
   const offeredPlayersPrice = offeredPlayers.reduce((sum, p) => sum + Number(p.sold_price || 0), 0);
   const requestedPlayersPrice = requestedPlayers.reduce((sum, p) => sum + Number(p.sold_price || 0), 0);
+  const oCash = Number(offerCash || 0);
+  const rCash = Number(requestCash || 0);
 
-  const proposerNetDelta = (offeredPlayersPrice - requestedPlayersPrice) + (Number(requestCash) - Number(offerCash));
-  const targetNetDelta = (requestedPlayersPrice - offeredPlayersPrice) + (Number(offerCash) - Number(requestCash));
+  // All-cash buyout when only one side includes player(s): strict bought-price settlement only.
+  if (offeredPlayers.length === 0 && requestedPlayers.length > 0) {
+    return {
+      mode: 'all_cash_buy',
+      offeredPlayersPrice: 0,
+      requestedPlayersPrice,
+      proposerNetDelta: -requestedPlayersPrice,
+      targetNetDelta: requestedPlayersPrice
+    };
+  }
+  if (offeredPlayers.length > 0 && requestedPlayers.length === 0) {
+    return {
+      mode: 'all_cash_sale',
+      offeredPlayersPrice,
+      requestedPlayersPrice: 0,
+      proposerNetDelta: offeredPlayersPrice,
+      targetNetDelta: -offeredPlayersPrice
+    };
+  }
+
+  // Player-for-player (or multi-player) swap: NO player-price difference moves automatically.
+  // Only optional user-chosen cash moves between teams.
+  const proposerNetDelta = rCash - oCash;
+  const targetNetDelta = oCash - rCash;
 
   return {
+    mode: 'player_swap',
     offeredPlayersPrice,
     requestedPlayersPrice,
     proposerNetDelta,
@@ -154,9 +179,9 @@ export function calculateTradeSettlement({
 
 /**
  * Authoritative server-side trade validation.
- * Supports player exchanges between two teams (single or multiple players per side)
- * with optional additional cash in either direction, during or after the auction.
- * Cash-only transfers without players on both sides are prohibited.
+ * Supports:
+ * 1) Player-for-player swaps (1-to-1 or multi-player) with NO automatic auction-price diff; optional cash in one direction.
+ * 2) All-cash buyouts (player(s) on one side only) strictly at the traded player(s) original auction bought price.
  */
 export function validateTrade({
   room,
@@ -187,10 +212,19 @@ export function validateTrade({
   if (offerCash > 0 && requestCash > 0) {
     return { valid: false, reason: 'Additional cash can only be paid in one direction per trade.' };
   }
-  if (offerPlayerIds.length === 0 || requestPlayerIds.length === 0) {
+  if (offerPlayerIds.length === 0 && requestPlayerIds.length === 0) {
     return {
       valid: false,
-      reason: 'Both teams must include at least one player in the trade (cash-only transfers are not allowed).'
+      reason: 'Select at least one player to trade (pure cash transfers without any player are not allowed).'
+    };
+  }
+  const isOneSidedAllCash =
+    (offerPlayerIds.length === 0 && requestPlayerIds.length > 0) ||
+    (offerPlayerIds.length > 0 && requestPlayerIds.length === 0);
+  if (isOneSidedAllCash && (offerCash > 0 || requestCash > 0)) {
+    return {
+      valid: false,
+      reason: 'All-cash trades strictly use the traded player(s) bought price with no extra custom cash.'
     };
   }
 

@@ -94,28 +94,66 @@ export async function syncPlayerTiersAndRashid() {
          AND (is_overseas IS DISTINCT FROM TRUE OR nationality IS DISTINCT FROM 'Afghanistan')`
     );
 
-    // Also sync unambiguous stats_id values from players.seed.json onto existing DB players
+    // Ensure existing rooms retain their pre-update set/order snapshot before players catalog updates
+    await client.query(
+      `UPDATE room_players rp
+       SET set_name = p.set_name,
+           set_order = p.set_order,
+           player_order = p.player_order,
+           is_accelerated = p.is_accelerated
+       FROM players p
+       WHERE rp.player_id = p.id
+         AND rp.set_name IS NULL`
+    );
+
+    // Sync set order, set metadata, and unambiguous stats_id values from players.seed.json onto existing DB players
     const seedRaw = await fs.readFile(SEED_PATH, 'utf-8');
     const seedData = JSON.parse(seedRaw);
-    const statsNames = [];
-    const statsSets = [];
-    const statsIds = [];
-    for (const setObj of seedData.sets || []) {
-      for (const p of setObj.players || []) {
-        statsNames.push(p.name);
-        statsSets.push(setObj.name);
-        statsIds.push(p.statsId || null);
+    const seedNames = [];
+    const seedSets = [];
+    const seedSetOrders = [];
+    const seedPlayerOrders = [];
+    const seedAccelerated = [];
+    const seedStatsIds = [];
+    for (let sIdx = 0; sIdx < (seedData.sets || []).length; sIdx++) {
+      const setObj = seedData.sets[sIdx];
+      const sOrder = setObj.order ?? sIdx + 1;
+      const isAccel = Boolean(setObj.isAccelerated);
+      for (let pIdx = 0; pIdx < (setObj.players || []).length; pIdx++) {
+        const p = setObj.players[pIdx];
+        seedNames.push(normalizeName(p.name));
+        seedSets.push(setObj.name);
+        seedSetOrders.push(sOrder);
+        seedPlayerOrders.push(p.order ?? pIdx + 1);
+        seedAccelerated.push(isAccel);
+        seedStatsIds.push(p.statsId || null);
       }
     }
-    if (statsNames.length > 0) {
+    if (seedNames.length > 0) {
       await client.query(
         `UPDATE players AS p
-         SET stats_id = v.stats_id
+         SET set_name = v.set_name,
+             set_order = v.set_order,
+             player_order = v.player_order,
+             is_accelerated = v.is_accelerated,
+             stats_id = v.stats_id
          FROM (
-           SELECT UNNEST($1::text[]) AS name, UNNEST($2::text[]) AS set_name, UNNEST($3::text[]) AS stats_id
+           SELECT UNNEST($1::text[]) AS norm_name,
+                  UNNEST($2::text[]) AS set_name,
+                  UNNEST($3::int[]) AS set_order,
+                  UNNEST($4::int[]) AS player_order,
+                  UNNEST($5::boolean[]) AS is_accelerated,
+                  UNNEST($6::text[]) AS stats_id
          ) AS v
-         WHERE p.name = v.name AND p.set_name = v.set_name AND p.stats_id IS DISTINCT FROM v.stats_id`,
-        [statsNames, statsSets, statsIds]
+         WHERE LOWER(REGEXP_REPLACE(TRIM(p.name), '\\s+', ' ', 'g')) = v.norm_name
+           AND (
+             p.set_name IS DISTINCT FROM v.set_name OR
+             p.set_order IS DISTINCT FROM v.set_order OR
+             p.player_order IS DISTINCT FROM v.player_order OR
+             p.is_accelerated IS DISTINCT FROM v.is_accelerated OR
+             p.stats_id IS DISTINCT FROM v.stats_id
+           )`,
+        [seedNames, seedSets, seedSetOrders, seedPlayerOrders, seedAccelerated, seedStatsIds]
       );
     }
 

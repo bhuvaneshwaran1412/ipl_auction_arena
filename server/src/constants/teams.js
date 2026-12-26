@@ -24,6 +24,7 @@ export const AUCTION_CONSTANTS = {
   HIKE_COOLDOWN_MS: 3000,
   AUTO_START_COUNTDOWN_SEC: 10,
   HOST_TRANSFER_GRACE_MS: 60 * 1000,
+  IDLE_WAITING_ROOM_MS: 20 * 60 * 1000, // Delete public/private rooms idle without starting for 20 min
   EMPTY_ROOM_CLEANUP_MS: 10 * 60 * 1000, // 10 min grace so phone calls / tab switches never kill rooms
   RESULTS_RETENTION_MS: 10 * 60 * 1000,
   MIN_TEAMS_TO_START: 1,

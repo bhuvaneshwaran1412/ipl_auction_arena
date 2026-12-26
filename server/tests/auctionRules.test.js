@@ -135,8 +135,24 @@ test('validateTrade allows post-auction results trading, enforces player exchang
   });
   assert.equal(noPlayers.valid, false);
 
-  // Cash-only one-sided buy blocked (cash must accompany a player exchange)
-  const oneSidedBuy = validateTrade({
+  // All-cash one-sided buyout at strictly the player's bought price is allowed (when extra cash = 0)
+  const oneSidedBuyAtBoughtPrice = validateTrade({
+    room: liveRoom,
+    proposerTeam: { team_code: 'CSK', remaining_purse: 5000 },
+    targetTeam: { team_code: 'MI', remaining_purse: 5000 },
+    proposerSquad: [{ player_id: 1, is_overseas: false, sold_price: 500 }],
+    targetSquad: [{ player_id: 2, is_overseas: false, sold_price: 500 }],
+    offerPlayerIds: [],
+    offerCash: 0,
+    requestPlayerIds: [2],
+    requestCash: 0
+  });
+  assert.equal(oneSidedBuyAtBoughtPrice.valid, true);
+  assert.equal(oneSidedBuyAtBoughtPrice.settlement.proposerNetDelta, -500);
+  assert.equal(oneSidedBuyAtBoughtPrice.settlement.targetNetDelta, 500);
+
+  // Custom extra cash on a one-sided all-cash trade is blocked (must use bought price strictly)
+  const oneSidedCustomCash = validateTrade({
     room: liveRoom,
     proposerTeam: { team_code: 'CSK', remaining_purse: 5000 },
     targetTeam: { team_code: 'MI', remaining_purse: 5000 },
@@ -147,9 +163,9 @@ test('validateTrade allows post-auction results trading, enforces player exchang
     requestPlayerIds: [2],
     requestCash: 0
   });
-  assert.equal(oneSidedBuy.valid, false);
+  assert.equal(oneSidedCustomCash.valid, false);
 
-  // Player + Cash swap allowed during results window (Gill 33Cr + 2Cr cash for Kohli 2.3Cr)
+  // Player + Cash swap allowed during results window (Gill + 2Cr cash for Kohli; NO automatic auction-price diff)
   const postAuctionSwap = validateTrade({
     room: resultsRoom,
     proposerTeam: { team_code: 'CSK', remaining_purse: 8500 },
@@ -162,6 +178,6 @@ test('validateTrade allows post-auction results trading, enforces player exchang
     requestCash: 0
   });
   assert.equal(postAuctionSwap.valid, true);
-  assert.equal(postAuctionSwap.settlement.proposerNetDelta, 2870);
-  assert.equal(postAuctionSwap.settlement.targetNetDelta, -2870);
+  assert.equal(postAuctionSwap.settlement.proposerNetDelta, -200);
+  assert.equal(postAuctionSwap.settlement.targetNetDelta, 200);
 });
