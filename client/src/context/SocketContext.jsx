@@ -12,11 +12,48 @@ function getOrCreateSessionId() {
   return id;
 }
 
+function readCookie(name) {
+  const m = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+function writeCookie(name, value, maxAgeSec = 31536000) {
+  try {
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSec}; SameSite=Lax`;
+  } catch {
+    // ignore cookie errors in restricted contexts
+  }
+}
+
+function getOrCreateDeviceId() {
+  let id = localStorage.getItem('ipl_device_id') || readCookie('ipl_device_id');
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID() : `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+  localStorage.setItem('ipl_device_id', id);
+  writeCookie('ipl_device_id', id, 31536000);
+  return id;
+}
+
+function getKickedRoomsSet() {
+  const list = [];
+  try {
+    const ls = JSON.parse(localStorage.getItem('ipl_kicked_rooms') || '[]');
+    if (Array.isArray(ls)) list.push(...ls);
+  } catch {}
+  try {
+    const ck = JSON.parse(readCookie('ipl_kicked_rooms') || '[]');
+    if (Array.isArray(ck)) list.push(...ck);
+  } catch {}
+  return new Set(list.map((c) => String(c).toUpperCase()));
+}
+
 export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 const SOCKET_URL = (import.meta.env.VITE_SOCKET_URL || '/').replace(/\/+$/, '') || '/';
 
 export function SocketProvider({ children }) {
   const sessionId = useMemo(() => getOrCreateSessionId(), []);
+  const deviceId = useMemo(() => getOrCreateDeviceId(), []);
   const [username, setUsernameState] = useState(() => localStorage.getItem('ipl_username') || '');
   const [activeRoomCode, setActiveRoomCodeState] = useState(() => localStorage.getItem('ipl_active_room') || '');
   const [socket, setSocket] = useState(null);
@@ -58,6 +95,22 @@ export function SocketProvider({ children }) {
     else localStorage.removeItem('ipl_active_room');
   };
 
+  const isKickedFromRoom = (code) => {
+    if (!code) return false;
+    return getKickedRoomsSet().has(code.toUpperCase());
+  };
+
+  const markKickedFromRoom = (code) => {
+    if (!code) return;
+    const set = getKickedRoomsSet();
+    set.add(code.toUpperCase());
+    const serialized = JSON.stringify([...set].slice(-50));
+    try {
+      localStorage.setItem('ipl_kicked_rooms', serialized);
+    } catch {}
+    writeCookie('ipl_kicked_rooms', serialized, 86400 * 7);
+  };
+
   useEffect(() => {
     const s = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
@@ -93,10 +146,13 @@ export function SocketProvider({ children }) {
         connected,
         serverWaking,
         sessionId,
+        deviceId,
         username,
         setUsername,
         activeRoomCode,
         setActiveRoomCode,
+        isKickedFromRoom,
+        markKickedFromRoom,
         emitAsync
       }}
     >

@@ -50,7 +50,7 @@ export function registerSocketHandlers(io) {
       }
     };
 
-    socket.on('room:join', wrap(async ({ roomCode, sessionId, username }) => {
+    socket.on('room:join', wrap(async ({ roomCode, sessionId, deviceId, username }) => {
       if (!roomCode || !sessionId) throw new Error('Room code and session ID are required.');
       const code = roomCode.toUpperCase();
 
@@ -58,12 +58,21 @@ export function registerSocketHandlers(io) {
         socket.leave(socket.data.roomCode);
       }
 
+      const resolvedDeviceId = String(deviceId || '').trim();
+      const state = await roomManager.joinRoom({
+        roomCode: code,
+        sessionId,
+        deviceId: resolvedDeviceId,
+        username
+      });
+
       socket.data.roomCode = code;
       socket.data.sessionId = sessionId;
+      socket.data.deviceId = resolvedDeviceId;
       socket.data.joinStamp = Date.now();
       socket.join(code);
 
-      return roomManager.joinRoom({ roomCode: code, sessionId, username });
+      return state;
     }));
 
     socket.on('room:leave', wrap(async () => {
@@ -102,11 +111,24 @@ export function registerSocketHandlers(io) {
     }));
 
     socket.on('host:kick', wrap(async ({ targetSessionId }) => {
-      await roomManager.kickParticipant({
-        roomCode: socket.data.roomCode,
+      const code = socket.data.roomCode;
+      const res = await roomManager.kickParticipant({
+        roomCode: code,
         sessionId: socket.data.sessionId,
         targetSessionId
       });
+      if (code && res) {
+        const sockets = await io.in(code).fetchSockets();
+        for (const s of sockets) {
+          if (
+            s.data.sessionId === res.kickedSessionId ||
+            (res.kickedDeviceId && s.data.deviceId === res.kickedDeviceId)
+          ) {
+            s.leave(code);
+            s.data.roomCode = null;
+          }
+        }
+      }
     }));
 
     socket.on('host:settings', wrap(async ({ settings }) => {

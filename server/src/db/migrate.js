@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS participants (
   id SERIAL PRIMARY KEY,
   room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
   session_id TEXT NOT NULL,
+  device_id TEXT,
   username TEXT NOT NULL,
   team_code TEXT,
   role TEXT NOT NULL DEFAULT 'spectator' CHECK (role IN ('host', 'co_host', 'owner', 'spectator')),
@@ -64,6 +65,8 @@ CREATE TABLE IF NOT EXISTS participants (
   joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (room_id, session_id)
 );
+
+ALTER TABLE participants ADD COLUMN IF NOT EXISTS device_id TEXT;
 
 CREATE TABLE IF NOT EXISTS room_teams (
   id SERIAL PRIMARY KEY,
@@ -188,6 +191,16 @@ CREATE INDEX IF NOT EXISTS idx_room_players_room_status ON room_players (room_id
 CREATE INDEX IF NOT EXISTS idx_room_teams_room_code ON room_teams (room_id, team_code);
 CREATE INDEX IF NOT EXISTS idx_trades_room_status ON trades (room_id, status);
 CREATE INDEX IF NOT EXISTS idx_chat_messages_room_created ON chat_messages (room_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS room_kicks (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  session_id TEXT,
+  device_id TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_room_kicks_lookup ON room_kicks (room_id, session_id, device_id);
 
 CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms(code);
 CREATE INDEX IF NOT EXISTS idx_rooms_type_status ON rooms(type, status);

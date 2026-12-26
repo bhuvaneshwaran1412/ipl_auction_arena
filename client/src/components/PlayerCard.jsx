@@ -4,9 +4,9 @@ import { formatLakhs, getCountryFlag } from '../utils/formatters.js';
 import { TEAM_MAP } from '../constants/teams.js';
 
 const HIKE_OPTIONS = [
+  { label: '+50 L', lakhs: 50 },
   { label: '+1 Cr', lakhs: 100 },
-  { label: '+2 Cr', lakhs: 200 },
-  { label: '+3 Cr', lakhs: 300 }
+  { label: '+2 Cr', lakhs: 200 }
 ];
 
 export function BidDock({

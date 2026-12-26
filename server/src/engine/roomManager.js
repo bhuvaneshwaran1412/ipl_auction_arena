@@ -307,14 +307,26 @@ class RoomManager {
     return this.getRoomState(code);
   }
 
-  async joinRoom({ roomCode, sessionId, username }) {
+  async joinRoom({ roomCode, sessionId, deviceId = '', username }) {
     const code = roomCode.toUpperCase();
     const cleanName = (username || 'Player').trim().slice(0, 24) || 'Player';
+    const cleanDeviceId = String(deviceId || '').trim().slice(0, 128);
 
     return this.withRoomLock(code, async () => {
       const room = await this.getRoomByCode(code);
       if (!room) {
         throw new Error('Room not found or has expired.');
+      }
+
+      const banRes = await query(
+        `SELECT id FROM room_kicks
+         WHERE room_id = $1
+           AND (session_id = $2 OR ($3 <> '' AND device_id = $3))
+         LIMIT 1`,
+        [room.id, sessionId, cleanDeviceId]
+      );
+      if (banRes.rows.length > 0) {
+        throw new Error('You were kicked from this room and cannot rejoin from this browser or device.');
       }
 
       // Cancel empty-room deletion timer if someone joins/reconnects
@@ -331,9 +343,11 @@ class RoomManager {
 
       if (existing) {
         await query(
-          `UPDATE participants SET is_online = TRUE, disconnected_at = NULL, username = $1
-           WHERE id = $2`,
-          [cleanName, existing.id]
+          `UPDATE participants
+           SET is_online = TRUE, disconnected_at = NULL, username = $1,
+               device_id = COALESCE(NULLIF($2, ''), device_id)
+           WHERE id = $3`,
+          [cleanName, cleanDeviceId, existing.id]
         );
 
         // If original host reconnects, restore their main host status
@@ -347,9 +361,9 @@ class RoomManager {
         }
       } else {
         await query(
-          `INSERT INTO participants (room_id, session_id, username, role, is_online)
-           VALUES ($1, $2, $3, 'spectator', TRUE)`,
-          [room.id, sessionId, cleanName]
+          `INSERT INTO participants (room_id, session_id, device_id, username, role, is_online)
+           VALUES ($1, $2, $3, $4, 'spectator', TRUE)`,
+          [room.id, sessionId, cleanDeviceId || null, cleanName]
         );
         await this.addSystemMessage(room.id, `${cleanName} joined the room.`);
       }
@@ -678,6 +692,11 @@ class RoomManager {
         if (room.co_host_session_id === targetSessionId) {
           await client.query('UPDATE rooms SET co_host_session_id = NULL WHERE id = $1', [room.id]);
         }
+        await client.query(
+          `INSERT INTO room_kicks (room_id, session_id, device_id)
+           VALUES ($1, $2, $3)`,
+          [room.id, target.session_id, target.device_id || null]
+        );
         await client.query('DELETE FROM participants WHERE id = $1', [target.id]);
         await this.addSystemMessage(room.id, `${target.username} was kicked from the room by the host.`, client);
       });
@@ -688,9 +707,13 @@ class RoomManager {
       }
 
       if (this.io) {
-        this.io.to(code).emit('participant:kicked', { sessionId: targetSessionId });
+        this.io.to(code).emit('participant:kicked', {
+          sessionId: targetSessionId,
+          deviceId: target.device_id || null
+        });
       }
       await this.broadcastState(code);
+      return { kickedSessionId: targetSessionId, kickedDeviceId: target.device_id || null };
     });
   }
 

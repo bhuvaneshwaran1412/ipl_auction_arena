@@ -21,7 +21,18 @@ import SaleOverlay from '../components/SaleOverlay.jsx';
 import AwardsModal from '../components/AwardsModal.jsx';
 
 export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
-  const { socket, connected, sessionId, username, setUsername, setActiveRoomCode, emitAsync } = useSocket();
+  const {
+    socket,
+    connected,
+    sessionId,
+    deviceId,
+    username,
+    setUsername,
+    setActiveRoomCode,
+    isKickedFromRoom,
+    markKickedFromRoom,
+    emitAsync
+  } = useSocket();
   const { play } = useSound();
 
   const [state, setState] = useState(null);
@@ -61,15 +72,25 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   }, []);
 
   useEffect(() => {
+    if (isKickedFromRoom(roomCode)) {
+      setActiveRoomCode('');
+      setErrorMsg('You were kicked from this room and cannot rejoin from this browser or device.');
+      return;
+    }
     if (!socket || !connected || needsName || !username) return;
     setActiveRoomCode(roomCode);
 
     const joinNow = () => {
-      emitAsync('room:join', { roomCode, sessionId, username })
+      if (isKickedFromRoom(roomCode)) return;
+      emitAsync('room:join', { roomCode, sessionId, deviceId, username })
         .then((initialState) => {
           if (initialState) setState(initialState);
         })
         .catch((err) => {
+          if (String(err.message || '').toLowerCase().includes('kicked')) {
+            markKickedFromRoom(roomCode);
+            setActiveRoomCode('');
+          }
           setErrorMsg(err.message);
         });
     };
@@ -162,10 +183,11 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     const onStarted = () => play('start');
     const onEnded = () => play('end');
     const onBidRestarted = () => setRecentBids([]);
-    const onKicked = ({ sessionId: kickedId }) => {
-      if (kickedId === sessionId) {
+    const onKicked = ({ sessionId: kickedId, deviceId: kickedDevId }) => {
+      if (kickedId === sessionId || (kickedDevId && kickedDevId === deviceId)) {
+        markKickedFromRoom(roomCode);
         setActiveRoomCode('');
-        alert('You have been kicked from the room by the host.');
+        alert('You have been kicked from the room by the host and cannot rejoin from this browser/device.');
         onLeaveRoom();
       }
     };
