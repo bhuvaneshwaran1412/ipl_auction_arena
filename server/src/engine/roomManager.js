@@ -39,6 +39,21 @@ class RoomManager {
     this.hostTransferTimers = new Map(); // roomCode -> Timeout
     this.cleanupTimers = new Map();    // roomCode -> Timeout
     this.pausedRemainingMs = new Map(); // roomCode -> number
+    this.hikeCooldownUntil = new Map(); // roomCode -> epoch ms
+  }
+
+  getHikeCooldownState(roomCode) {
+    const code = roomCode.toUpperCase();
+    const until = this.hikeCooldownUntil.get(code) || 0;
+    const remMs = Math.max(0, until - Date.now());
+    if (remMs <= 0) {
+      this.hikeCooldownUntil.delete(code);
+      return { hikeCooldownEndsAt: null, hikeCooldownMs: 0 };
+    }
+    return {
+      hikeCooldownEndsAt: new Date(until).toISOString(),
+      hikeCooldownMs: remMs
+    };
   }
 
   setIO(io) {
@@ -211,11 +226,14 @@ class RoomManager {
     const nextBidAmount = currentPlayer
       ? getNextBidAmount(currentPlayer.base_price, room.current_bid, room.highest_bidder_team_code)
       : 0;
+    const { hikeCooldownEndsAt, hikeCooldownMs } = this.getHikeCooldownState(room.code);
 
     return {
       room: {
         ...room,
         nextBidAmount,
+        hikeCooldownEndsAt,
+        hikeCooldownMs,
         pausedRemainingMs: room.paused_remaining_ms ?? this.pausedRemainingMs.get(room.code) ?? null
       },
       teams,
@@ -457,6 +475,7 @@ class RoomManager {
     const code = roomCode.toUpperCase();
     this.clearAllTimers(code);
     this.pausedRemainingMs.delete(code);
+    this.hikeCooldownUntil.delete(code);
     await query('DELETE FROM rooms WHERE code = $1', [code]);
     if (this.io) {
       this.io.to(code).emit('room:deleted', { message: 'Room has been closed and deleted.' });
@@ -800,7 +819,9 @@ class RoomManager {
   }
 
   async _advanceToNextPlayer(roomCode) {
-    const room = await this.getRoomByCode(roomCode);
+    const code = roomCode.toUpperCase();
+    this.hikeCooldownUntil.delete(code);
+    const room = await this.getRoomByCode(code);
     if (!room || room.status !== 'live') return;
 
     // 1. Try next upcoming player (original set order, randomized player order inside set)
@@ -969,12 +990,29 @@ class RoomManager {
         throw new Error(check.reason);
       }
 
+      const expectedNextBid = getNextBidAmount(
+        currentPlayer.base_price,
+        room.current_bid,
+        room.highest_bidder_team_code
+      );
+      const numericBid = Number(bidAmount);
+      const isHike = numericBid > expectedNextBid;
+      const now = Date.now();
+
+      if (isHike) {
+        const cooldownUntil = this.hikeCooldownUntil.get(code) || 0;
+        const remMs = cooldownUntil - now;
+        if (remMs > 0) {
+          const waitSec = Math.ceil(remMs / 1000);
+          throw new Error(`Hike cooldown active for all teams. Try again in ${waitSec}s.`);
+        }
+      }
+
       const isAccel = room.auction_phase !== 'normal' || currentPlayer.is_accelerated;
       const durationSec = isAccel
         ? AUCTION_CONSTANTS.ACCELERATED_BID_TIMER_SEC
         : (room.settings?.bidTimerSec ?? AUCTION_CONSTANTS.DEFAULT_BID_TIMER_SEC);
-      const endsAt = new Date(Date.now() + durationSec * 1000);
-      const numericBid = Number(bidAmount);
+      const endsAt = new Date(now + durationSec * 1000);
 
       // Single atomic CTE updates room bid state and logs accepted bid in 1 round-trip
       await query(
@@ -989,6 +1027,11 @@ class RoomManager {
         [numericBid, team.team_code, endsAt, room.id, currentPlayer.id]
       );
 
+      if (isHike) {
+        this.hikeCooldownUntil.set(code, now + AUCTION_CONSTANTS.HIKE_COOLDOWN_MS);
+      }
+      const { hikeCooldownEndsAt, hikeCooldownMs } = this.getHikeCooldownState(code);
+
       this._schedulePlayerResolution(code, durationSec * 1000);
 
       const nextBidAmount = getNextBidAmount(currentPlayer.base_price, numericBid, team.team_code);
@@ -998,7 +1041,10 @@ class RoomManager {
           amount: numericBid,
           playerId: currentPlayer.id,
           phaseEndsAt: endsAt.toISOString(),
-          nextBidAmount
+          nextBidAmount,
+          isHike,
+          hikeCooldownEndsAt,
+          hikeCooldownMs
         });
       }
     });
@@ -1161,6 +1207,7 @@ class RoomManager {
 
   async _finishToResults(room) {
     this.clearAllTimers(room.code);
+    this.hikeCooldownUntil.delete(room.code.toUpperCase());
     const cleanupAt = new Date(Date.now() + AUCTION_CONSTANTS.RESULTS_RETENTION_MS);
 
     const [salesRes, bidsRes, teamsRes, countsRes] = await Promise.all([
@@ -1276,6 +1323,7 @@ class RoomManager {
         : (room.settings?.bidTimerSec ?? AUCTION_CONSTANTS.DEFAULT_BID_TIMER_SEC);
 
       if (room.status === 'live') {
+        this.hikeCooldownUntil.delete(code);
         const endsAt = new Date(Date.now() + durationSec * 1000);
         await query(
           `UPDATE rooms SET current_bid = 0, highest_bidder_team_code = NULL, phase_ends_at = $1 WHERE id = $2`,
@@ -1283,6 +1331,7 @@ class RoomManager {
         );
         this._schedulePlayerResolution(code, durationSec * 1000);
       } else {
+        this.hikeCooldownUntil.delete(code);
         this.pausedRemainingMs.set(code, durationSec * 1000);
         await query(
           `UPDATE rooms SET current_bid = 0, highest_bidder_team_code = NULL, phase_ends_at = NULL WHERE id = $1`,

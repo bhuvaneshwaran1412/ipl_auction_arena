@@ -136,7 +136,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     const onChat = (msg) => {
       setState((prev) => (prev ? { ...prev, chatMessages: [...prev.chatMessages, msg] } : prev));
     };
-    const onBid = ({ teamCode, amount, phaseEndsAt, nextBidAmount }) => {
+    const onBid = ({ teamCode, amount, phaseEndsAt, nextBidAmount, hikeCooldownEndsAt, hikeCooldownMs }) => {
       play('bid');
       if (navigator.vibrate) navigator.vibrate(15);
       setRecentBids((prev) => [...prev.slice(-2), { teamCode, amount }]);
@@ -150,7 +150,9 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                   current_bid: amount,
                   highest_bidder_team_code: teamCode,
                   phase_ends_at: phaseEndsAt,
-                  nextBidAmount: nextBidAmount ?? prev.room.nextBidAmount
+                  nextBidAmount: nextBidAmount ?? prev.room.nextBidAmount,
+                  hikeCooldownEndsAt: hikeCooldownEndsAt !== undefined ? hikeCooldownEndsAt : prev.room.hikeCooldownEndsAt,
+                  hikeCooldownMs: hikeCooldownMs !== undefined ? hikeCooldownMs : prev.room.hikeCooldownMs
                 }
               }
             : prev
@@ -182,7 +184,21 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     };
     const onStarted = () => play('start');
     const onEnded = () => play('end');
-    const onBidRestarted = () => setRecentBids([]);
+    const onBidRestarted = () => {
+      setRecentBids([]);
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              room: {
+                ...prev.room,
+                hikeCooldownEndsAt: null,
+                hikeCooldownMs: 0
+              }
+            }
+          : prev
+      );
+    };
     const onKicked = ({ sessionId: kickedId, deviceId: kickedDevId }) => {
       if (kickedId === sessionId || (kickedDevId && kickedDevId === deviceId)) {
         markKickedFromRoom(roomCode);
@@ -717,7 +733,9 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
       setMobileSubTab('squads');
     },
     lateJoinEnabled: room.settings?.lateJoin !== false,
-    occupiedCount
+    occupiedCount,
+    hikeCooldownEndsAt: room.hikeCooldownEndsAt || null,
+    hikeCooldownMs: room.hikeCooldownMs || 0
   };
 
   return (

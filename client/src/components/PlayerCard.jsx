@@ -28,13 +28,40 @@ export function BidDock({
   onOpenClaimTeam,
   onOpenSquads,
   lateJoinEnabled = true,
-  occupiedCount = 0
+  occupiedCount = 0,
+  hikeCooldownEndsAt = null,
+  hikeCooldownMs = 0
 }) {
   const [submitting, setSubmitting] = useState(false);
+  const [hikeCooldownSec, setHikeCooldownSec] = useState(0);
 
   useEffect(() => {
     setSubmitting(false);
   }, [player?.player_id]);
+
+  useEffect(() => {
+    if (!hikeCooldownEndsAt) {
+      setHikeCooldownSec(0);
+      return;
+    }
+
+    const fallbackRemMs = new Date(hikeCooldownEndsAt).getTime() - Date.now();
+    const initialMs = hikeCooldownMs > 0 ? hikeCooldownMs : fallbackRemMs;
+    if (initialMs <= 0) {
+      setHikeCooldownSec(0);
+      return;
+    }
+
+    const targetEndMs = Date.now() + initialMs;
+    const update = () => {
+      const rem = Math.max(0, Math.ceil((targetEndMs - Date.now()) / 1000));
+      setHikeCooldownSec(rem);
+    };
+
+    update();
+    const id = setInterval(update, 100);
+    return () => clearInterval(id);
+  }, [hikeCooldownEndsAt, player?.player_id]);
 
   const maxAffordableBid = useMemo(() => {
     if (!myTeam) return 0;
@@ -102,20 +129,29 @@ export function BidDock({
           </span>
           {HIKE_OPTIONS.map((opt) => {
             const hikeTarget = hikeBase + opt.lakhs;
-            const disabled = Boolean(getBlockReasonForAmount(hikeTarget)) || submitting;
+            const disabled = Boolean(getBlockReasonForAmount(hikeTarget)) || submitting || hikeCooldownSec > 0;
             return (
               <button
                 key={opt.lakhs}
                 type="button"
                 disabled={disabled}
                 onClick={() => handleSeamlessBid(hikeTarget)}
-                title={`Jump bid to ${formatLakhs(hikeTarget)}`}
+                title={
+                  hikeCooldownSec > 0
+                    ? `Hike cooldown active for all teams (${hikeCooldownSec}s)`
+                    : `Jump bid to ${formatLakhs(hikeTarget)}`
+                }
                 className="touch-manipulation px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E36] hover:border-cyan-400/70 hover:text-cyan-400 disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-200 shrink-0 transition"
               >
                 {opt.label}
               </button>
             );
           })}
+          {hikeCooldownSec > 0 && (
+            <span className="ml-auto shrink-0 text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 tabular-nums">
+              Cooldown {hikeCooldownSec}s
+            </span>
+          )}
         </div>
       )}
 
