@@ -9,6 +9,17 @@ const HIKE_OPTIONS = [
   { label: '+2 Cr', lakhs: 200 }
 ];
 
+const SOLD_CONFETTI = Array.from({ length: 12 }, (_, i) => {
+  const angle = (i / 12) * Math.PI * 2;
+  const dist = 48 + (i % 4) * 20;
+  return {
+    id: i,
+    cx: Math.round(Math.cos(angle) * dist),
+    cy: Math.round(Math.sin(angle) * dist + 14),
+    cr: (i % 2 === 0 ? 1 : -1) * (150 + i * 24)
+  };
+});
+
 export function formatPlayerStatsLine(player) {
   const stats = player?.stats;
   if (!stats || !stats.m || Number(stats.m) <= 0) {
@@ -335,14 +346,18 @@ export default function PlayerCard({
   const isOutbid = Boolean(!isSpectator && myTeamCode && highestBidderTeamCode && highestBidderTeamCode !== myTeamCode);
 
   const soldTeam = saleOutcome?.teamCode ? TEAM_MAP[saleOutcome.teamCode] : null;
+  const soldAccent = soldTeam?.color || '#F4A261';
 
   return (
     <div
       className={`rounded-xl border bg-[var(--bg-card)] shadow-sm overflow-hidden transition-shadow duration-300 ${
-        watchlistGlow
+        saleOutcome?.type === 'sold'
+          ? 'animate-card-shake'
+          : watchlistGlow
           ? 'border-[var(--accent-price)] ring-2 ring-[var(--accent-price)]/50'
           : 'border-[var(--border-subtle)]'
       }`}
+      style={saleOutcome?.type === 'sold' ? { borderColor: soldAccent } : undefined}
     >
       <div className="h-1 w-full bg-[var(--bg-surface)] overflow-hidden">
         <div
@@ -355,16 +370,36 @@ export default function PlayerCard({
               ? 'bg-[var(--accent-primary)]'
               : 'bg-[var(--accent-tab)]'
           }`}
-          style={{ width: saleOutcome ? '100%' : `${progress}%` }}
+          style={{
+            width: saleOutcome ? '100%' : `${progress}%`,
+            backgroundColor: saleOutcome?.type === 'sold' ? soldAccent : undefined
+          }}
         />
       </div>
 
-      {/* Fixed card body height so SOLD overlay & live player card never shift layout or push chat */}
-      <div className="h-[116px] sm:h-[124px] px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col justify-center">
+      {/* Fixed card body height so SOLD animation & live player card never shift layout or push chat */}
+      <div className="relative h-[116px] sm:h-[124px] px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col justify-center overflow-hidden">
         {saleOutcome ? (
-          <div className="w-full flex items-center justify-between gap-3 animate-enter">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-16 sm:w-14 sm:h-[72px] rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-center overflow-hidden shrink-0">
+          <div key={`outcome-${saleOutcome.type}-${saleOutcome.player?.id || saleOutcome.player?.player_id || 'x'}`} className="relative w-full flex items-center justify-between gap-2.5">
+            {saleOutcome.type === 'sold' && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                {SOLD_CONFETTI.map((p) => (
+                  <span
+                    key={p.id}
+                    style={{
+                      '--cx': `${p.cx}px`,
+                      '--cy': `${p.cy}px`,
+                      '--cr': `${p.cr}deg`,
+                      backgroundColor: p.id % 3 === 0 ? soldAccent : p.id % 3 === 1 ? '#E9C46A' : '#2A9D8F'
+                    }}
+                    className="absolute w-1.5 h-2 rounded-[2px] animate-confetti"
+                  />
+                ))}
+              </div>
+            )}
+
+            <div className="relative flex items-center gap-2.5 min-w-0">
+              <div className="w-12 h-14 sm:w-14 sm:h-16 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-center overflow-hidden shrink-0">
                 {saleOutcome.player?.image_url ? (
                   <img
                     src={saleOutcome.player.image_url}
@@ -375,22 +410,30 @@ export default function PlayerCard({
                   <User className="w-5 h-5 text-[var(--text-muted)]" />
                 )}
               </div>
+
               <div className="min-w-0">
-                <span
-                  className={`inline-block px-2 py-0.5 rounded font-display font-bold text-xs tracking-wider uppercase ${
-                    saleOutcome.type === 'sold'
-                      ? 'bg-[var(--accent-primary)] text-black'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
-                  }`}
-                >
-                  {saleOutcome.type === 'sold' ? 'SOLD' : 'UNSOLD'}
-                </span>
-                <h2 className="font-display font-bold text-lg sm:text-xl text-[var(--text-main)] truncate leading-tight mt-0.5">
+                {saleOutcome.type === 'sold' ? (
+                  <div className="flex items-center gap-1.5">
+                    <Gavel className="w-5 h-5 animate-hammer-swing shrink-0" style={{ color: soldAccent }} />
+                    <span
+                      className="animate-stamp-slam inline-block px-2 py-0.5 rounded border-2 font-display font-bold text-sm tracking-wider uppercase leading-none"
+                      style={{ borderColor: soldAccent, color: soldAccent }}
+                    >
+                      SOLD!
+                    </span>
+                  </div>
+                ) : (
+                  <span className="animate-stamp-slam inline-block px-2 py-0.5 rounded border-2 border-[var(--text-muted)] text-[var(--text-muted)] font-display font-bold text-sm tracking-wider uppercase leading-none">
+                    UNSOLD
+                  </span>
+                )}
+
+                <h2 className="font-display font-bold text-lg sm:text-xl text-[var(--text-main)] truncate leading-tight mt-1">
                   {saleOutcome.player?.name}
                 </h2>
                 {saleOutcome.type === 'sold' && soldTeam ? (
                   <span
-                    className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded"
+                    className="inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded"
                     style={{ backgroundColor: soldTeam.color, color: soldTeam.textColor }}
                   >
                     {soldTeam.city}
@@ -404,7 +447,7 @@ export default function PlayerCard({
             </div>
 
             {saleOutcome.type === 'sold' && (
-              <div className="text-right shrink-0">
+              <div className="relative text-right shrink-0">
                 <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Final Price</div>
                 <div className="font-price font-bold text-2xl sm:text-3xl tabular-nums text-[var(--accent-price)] leading-none mt-0.5">
                   {formatLakhs(saleOutcome.price)}
