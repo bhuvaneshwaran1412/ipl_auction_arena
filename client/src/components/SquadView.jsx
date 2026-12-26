@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeftRight, Users } from 'lucide-react';
+import { ArrowLeftRight, Users, RotateCcw } from 'lucide-react';
 import { formatLakhs, getCountryFlag } from '../utils/formatters.js';
 
 export default function SquadView({
@@ -8,6 +8,9 @@ export default function SquadView({
   trades = [],
   settings,
   onToggleTradeAvailability,
+  isHostOrCoHost = false,
+  canReauction = false,
+  onReauctionPlayer,
   isSpectator = false,
   onClaimTeam
 }) {
@@ -161,6 +164,21 @@ export default function SquadView({
                         <span className="hidden sm:inline">
                           {p.available_for_trade ? 'Listed' : 'Mark Trade'}
                         </span>
+                      </button>
+                    )}
+                    {isHostOrCoHost && canReauction && onReauctionPlayer && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (confirm(`Re-auction ${p.name} as the next player? (${activeTeam.city} will be refunded ${formatLakhs(p.sold_price)})`)) {
+                            onReauctionPlayer(p.player_id);
+                          }
+                        }}
+                        className="touch-manipulation text-xs px-2 py-1 rounded-md border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 font-semibold flex items-center gap-1 transition"
+                        title="Re-auction spammed player as next player"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span className="hidden sm:inline">Re-Auction</span>
                       </button>
                     )}
                   </div>

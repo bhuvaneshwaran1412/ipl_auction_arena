@@ -1296,6 +1296,113 @@ class RoomManager {
     });
   }
 
+  async reauctionPlayer({ roomCode, sessionId, playerId }) {
+    const code = roomCode.toUpperCase();
+    const pid = Number(playerId);
+    return this.withRoomLock(code, async () => {
+      const room = await this.getRoomByCode(code);
+      if (!room) throw new Error('Room not found.');
+      if (room.status !== 'live' && room.status !== 'paused') {
+        throw new Error('Re-auction is only available while the auction is live or paused.');
+      }
+      if (!this.isHostOrCoHost(room, sessionId)) {
+        throw new Error('Only host or co-host can re-auction a player.');
+      }
+      if (room.current_player_id === pid) {
+        throw new Error('Player is currently active on the block. Use Restart Bid instead.');
+      }
+
+      const actorRes = await query('SELECT username FROM participants WHERE room_id = $1 AND session_id = $2', [room.id, sessionId]);
+      const actorName = actorRes.rows[0]?.username || 'Host';
+
+      await withTransaction(async (client) => {
+        const rpRes = await client.query(
+          `SELECT rp.*, p.name, p.set_name
+           FROM room_players rp
+           JOIN players p ON p.id = rp.player_id
+           WHERE rp.room_id = $1 AND rp.player_id = $2
+           FOR UPDATE OF rp`,
+          [room.id, pid]
+        );
+        const rp = rpRes.rows[0];
+        if (!rp) throw new Error('Player not found in this room.');
+        if (rp.status !== 'sold' && rp.status !== 'unsold') {
+          throw new Error('Only already sold or unsold players can be queued for re-auction.');
+        }
+
+        const wasSold = rp.status === 'sold';
+        const buyerCode = rp.team_code;
+        const refundPrice = Number(rp.sold_price || 0);
+
+        if (wasSold) {
+          const tradedCheck = await client.query(
+            `SELECT id FROM trades
+             WHERE room_id = $1 AND status = 'accepted'
+               AND ($2 = ANY(offer_player_ids) OR $2 = ANY(request_player_ids))
+             LIMIT 1`,
+            [room.id, pid]
+          );
+          if (
+            tradedCheck.rows.length > 0 ||
+            (rp.original_buyer_team_code && rp.team_code !== rp.original_buyer_team_code)
+          ) {
+            throw new Error('Cannot re-auction a player who has already been traded.');
+          }
+
+          if (buyerCode && refundPrice > 0) {
+            await client.query(
+              `UPDATE room_teams
+               SET remaining_purse = remaining_purse + $1,
+                   spent_purse = $4 - (remaining_purse + $1)
+               WHERE room_id = $2 AND team_code = $3`,
+              [refundPrice, room.id, buyerCode, AUCTION_CONSTANTS.STARTING_PURSE_LAKHS]
+            );
+          }
+        }
+
+        // Cancel any pending trade offers involving this player
+        await client.query(
+          `UPDATE trades SET status = 'cancelled', resolved_at = NOW()
+           WHERE room_id = $1 AND status = 'pending'
+             AND ($2 = ANY(offer_player_ids) OR $2 = ANY(request_player_ids))`,
+          [room.id, pid]
+        );
+
+        // Clear spam bid logs for this player so awards reflect the clean re-auction
+        await client.query('DELETE FROM bids WHERE room_id = $1 AND player_id = $2', [room.id, pid]);
+
+        const minOrdRes = await client.query(
+          'SELECT COALESCE(MIN(auction_order), 1) - 1 AS next_ord FROM room_players WHERE room_id = $1',
+          [room.id]
+        );
+        const nextOrd = Number(minOrdRes.rows[0].next_ord);
+
+        await client.query(
+          `UPDATE room_players
+           SET status = 'upcoming',
+               team_code = NULL,
+               original_buyer_team_code = NULL,
+               sold_price = NULL,
+               available_for_trade = FALSE,
+               sold_at = NULL,
+               auction_order = $1
+           WHERE id = $2`,
+          [nextOrd, rp.id]
+        );
+
+        await this.addSystemMessage(
+          room.id,
+          `${actorName} queued ${rp.name} (${rp.set_name}) for re-auction as next player${
+            wasSold && buyerCode ? ` — refunded ${formatLakhs(refundPrice)} to ${TEAM_MAP[buyerCode]?.city || buyerCode}` : ''
+          }.`,
+          client
+        );
+      });
+
+      await this.broadcastState(code);
+    });
+  }
+
   async toggleTradeAvailability({ roomCode, sessionId, playerId }) {
     const code = roomCode.toUpperCase();
     return this.withRoomLock(code, async () => {

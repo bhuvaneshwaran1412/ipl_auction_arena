@@ -181,6 +181,14 @@ export function registerSocketHandlers(io) {
       });
     }));
 
+    socket.on('auction:reauctionPlayer', wrap(async ({ playerId }) => {
+      await roomManager.reauctionPlayer({
+        roomCode: socket.data.roomCode,
+        sessionId: socket.data.sessionId,
+        playerId
+      });
+    }));
+
     socket.on('auction:bid', wrap(async ({ bidAmount }) => {
       await roomManager.placeBid({
         roomCode: socket.data.roomCode,

@@ -1037,6 +1037,9 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                             trades={trades}
                             settings={room.settings}
                             isSpectator={isSpectator}
+                            isHostOrCoHost={isHostOrCoHost}
+                            canReauction={isLiveOrPaused}
+                            onReauctionPlayer={(playerId) => handleAction('auction:reauctionPlayer', { playerId })}
                             onClaimTeam={(teamCode) => handleAction('team:select', { teamCode })}
                             onToggleTradeAvailability={(playerId) => handleAction('trade:toggleAvailability', { playerId })}
                           />
@@ -1087,6 +1090,9 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
               trades={trades}
               settings={room.settings}
               isSpectator={isSpectator}
+              isHostOrCoHost={isHostOrCoHost}
+              canReauction={isLiveOrPaused}
+              onReauctionPlayer={(playerId) => handleAction('auction:reauctionPlayer', { playerId })}
               onClaimTeam={(teamCode) => handleAction('team:select', { teamCode })}
               onToggleTradeAvailability={(playerId) => handleAction('trade:toggleAvailability', { playerId })}
             />
@@ -1173,6 +1179,9 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
           currentSet={room.current_set}
           currentPlayerId={room.current_player_id}
           isSpectator={isSpectator}
+          isHostOrCoHost={isHostOrCoHost}
+          canReauction={isLiveOrPaused}
+          onReauctionPlayer={(playerId) => handleAction('auction:reauctionPlayer', { playerId })}
           watchlistIds={watchlistIds}
           chimeEnabled={chimeEnabled}
           onToggleChime={() => {

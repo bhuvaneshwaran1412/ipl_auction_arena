@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { X, Clock, CheckCircle2, XCircle, Search, Star, Volume2, VolumeX } from 'lucide-react';
+import { X, Clock, CheckCircle2, XCircle, Search, Star, Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import { formatLakhs } from '../utils/formatters.js';
 import { TEAM_MAP } from '../constants/teams.js';
 
@@ -25,8 +25,11 @@ export default function PlayersModal({
   currentSet,
   currentPlayerId = null,
   isSpectator = false,
+  isHostOrCoHost = false,
+  canReauction = false,
   watchlistIds = [],
   onToggleWatchlist,
+  onReauctionPlayer,
   chimeEnabled = true,
   onToggleChime,
   onClose
@@ -287,6 +290,25 @@ export default function PlayersModal({
                               />
                             </button>
                           )}
+                          {isHostOrCoHost &&
+                            canReauction &&
+                            onReauctionPlayer &&
+                            (p.status === 'sold' || p.status === 'unsold') &&
+                            p.player_id !== currentPlayerId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (confirm(`Send ${p.name} back to auction as the next player?`)) {
+                                    onReauctionPlayer(p.player_id);
+                                  }
+                                }}
+                                className="touch-manipulation px-2 py-1 rounded-md border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-[10px] font-semibold inline-flex items-center gap-1 transition"
+                                title="Re-auction this player as next player in set"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                Re-Auction
+                              </button>
+                            )}
                         </div>
                       </div>
                     );
