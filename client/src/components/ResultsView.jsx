@@ -32,7 +32,7 @@ export default function ResultsView({ teams = [], cleanupAt }) {
   const handleDownloadImage = async (team) => {
     const node = cardRefs.current[team.team_code];
     if (!node) return;
-    const dataUrl = await toPng(node, { backgroundColor: '#0D1526', pixelRatio: 2 });
+    const dataUrl = await toPng(node, { backgroundColor: '#264653', pixelRatio: 2 });
     const link = document.createElement('a');
     link.download = `${team.city}-Squad-IPL-Auction-Arena.png`;
     link.href = dataUrl;
@@ -80,16 +80,16 @@ export default function ResultsView({ teams = [], cleanupAt }) {
 
   return (
     <div className="space-y-5 animate-enter">
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
+          <h2 className="font-display font-bold text-xl text-[var(--text-main)]">
             Auction Complete — Final Squads
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[var(--text-muted)]">
             All 10 franchises shown equally. Post-auction trading stays open during the 10-minute window and updates squads live.
           </p>
         </div>
-        <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-[#060B16] border border-slate-200 dark:border-slate-800 text-cyan-400">
+        <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--accent-tab)]">
           <Clock className="w-3.5 h-3.5" />
           Expires in ~{minsLeft}m
         </div>
@@ -99,7 +99,7 @@ export default function ResultsView({ teams = [], cleanupAt }) {
         {teams.map((team) => (
           <div
             key={team.team_code}
-            className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0D1526] overflow-hidden flex flex-col"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] overflow-hidden flex flex-col"
           >
             <div ref={(el) => { cardRefs.current[team.team_code] = el; }} className="flex-1 flex flex-col">
               <div
@@ -125,23 +125,23 @@ export default function ResultsView({ teams = [], cleanupAt }) {
                 </div>
               </div>
 
-              <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-[#080F1D] flex items-center justify-between text-xs text-slate-500">
-                <span>Total Players: <strong className="text-slate-900 dark:text-white">{team.squadCount}</strong></span>
-                <span>Overseas: <strong className="text-cyan-400">{team.overseasCount}</strong></span>
+              <div className="px-4 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between text-xs text-[var(--text-muted)]">
+                <span>Total Players: <strong className="text-[var(--text-main)]">{team.squadCount}</strong></span>
+                <span>Overseas: <strong className="text-[var(--accent-tab)]">{team.overseasCount}</strong></span>
               </div>
 
               <div className="p-4 flex-1">
                 {team.squad.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">No players purchased.</p>
+                  <p className="text-xs text-[var(--text-muted)] italic">No players purchased.</p>
                 ) : (
                   <ul className="space-y-1.5 text-xs">
                     {team.squad.map((p) => (
                       <li key={p.player_id} className="flex items-center justify-between gap-2">
-                        <span className="truncate text-slate-800 dark:text-slate-200">
+                        <span className="truncate text-[var(--text-main)]">
                           {getCountryFlag(p.country_code, p.nationality)} <strong>{p.name}</strong>{' '}
-                          <span className="text-slate-500">({p.role})</span>
+                          <span className="text-[var(--text-muted)]">({p.role})</span>
                         </span>
-                        <span className="font-display font-bold text-sm tabular-nums text-emerald-400 shrink-0">
+                        <span className="font-price font-bold text-sm tabular-nums text-[var(--accent-price)] shrink-0">
                           {formatLakhs(p.sold_price)}
                         </span>
                       </li>
@@ -151,23 +151,23 @@ export default function ResultsView({ teams = [], cleanupAt }) {
               </div>
             </div>
 
-            <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-[#080F1D] flex gap-2">
+            <div className="px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] flex gap-2">
               <button
                 onClick={() => handleCopyText(team)}
-                className="touch-manipulation flex-1 py-2 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5"
+                className="touch-manipulation flex-1 py-2 px-2.5 rounded-lg border border-[var(--border-subtle)] hover:bg-[var(--bg-card)] text-xs font-semibold flex items-center justify-center gap-1.5 text-[var(--text-main)]"
               >
-                {copiedTeam === team.team_code ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedTeam === team.team_code ? <Check className="w-3.5 h-3.5 text-[var(--accent-tab)]" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedTeam === team.team_code ? 'Copied' : 'Text'}
               </button>
               <button
                 onClick={() => handleDownloadImage(team)}
-                className="touch-manipulation flex-1 py-2 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5"
+                className="touch-manipulation flex-1 py-2 px-2.5 rounded-lg border border-[var(--border-subtle)] hover:bg-[var(--bg-card)] text-xs font-semibold flex items-center justify-center gap-1.5 text-[var(--text-main)]"
               >
                 <Download className="w-3.5 h-3.5" /> Image
               </button>
               <button
                 onClick={() => handleDownloadPDF(team)}
-                className="touch-manipulation flex-1 py-2 px-2.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-semibold flex items-center justify-center gap-1.5"
+                className="touch-manipulation flex-1 py-2 px-2.5 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-black text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <FileText className="w-3.5 h-3.5" /> PDF
               </button>

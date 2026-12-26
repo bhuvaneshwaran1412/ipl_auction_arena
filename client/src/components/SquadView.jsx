@@ -1,6 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowLeftRight, Users, RotateCcw } from 'lucide-react';
 import { formatLakhs, getCountryFlag } from '../utils/formatters.js';
+
+const SQUAD_GROUPS = [
+  { id: 'Wicket-Keeper', label: 'Wicketkeepers', roles: ['Wicket-Keeper'] },
+  { id: 'Batter', label: 'Batters', roles: ['Batter'] },
+  { id: 'All-Rounder', label: 'All-rounders', roles: ['All-Rounder'] },
+  { id: 'Spinner', label: 'Spinners', roles: ['Spinner'] },
+  { id: 'Fast Bowler', label: 'Pace bowlers', roles: ['Fast Bowler'] }
+];
 
 export default function SquadView({
   teams = [],
@@ -8,16 +16,28 @@ export default function SquadView({
   trades = [],
   settings,
   onToggleTradeAvailability,
-  isHostOrCoHost = false,
+  isHost = false,
   canReauction = false,
   onReauctionPlayer,
   isSpectator = false,
-  onClaimTeam
+  onClaimTeam,
+  boundedHeight = false
 }) {
   const [selectedCode, setSelectedCode] = useState(myTeamCode || teams[0]?.team_code || 'CSK');
   const activeTeam = teams.find((t) => t.team_code === selectedCode) || teams[0];
   const minSquad = settings?.minSquad ?? 18;
   const maxSquad = settings?.maxSquad ?? 25;
+
+  const groupedSquad = useMemo(() => {
+    const squad = activeTeam?.squad || [];
+    const byGroup = SQUAD_GROUPS.map((g) => ({
+      ...g,
+      players: squad.filter((p) => g.roles.includes(p.role))
+    }));
+    const knownRoles = new Set(SQUAD_GROUPS.flatMap((g) => g.roles));
+    const missingOrUnknown = squad.filter((p) => !knownRoles.has(p.role));
+    return { byGroup, missingOrUnknown };
+  }, [activeTeam?.squad]);
 
   if (!activeTeam) return null;
 
@@ -26,165 +46,226 @@ export default function SquadView({
   const teamTrades = trades.filter(
     (tr) => tr.proposer_team === activeTeam.team_code || tr.target_team === activeTeam.team_code
   );
+  const squadValue =
+    activeTeam.squadValue ??
+    (activeTeam.squad || []).reduce((sum, p) => sum + Number(p.sold_price || 0), 0);
+  const netSpent = activeTeam.netSpent ?? 12000 - (activeTeam.remaining_purse || 0);
 
   return (
-    <div className="space-y-3">
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+    <div className={`flex flex-col gap-2 ${boundedHeight ? 'h-full min-h-0' : ''}`}>
+      {/* Franchise selector chips */}
+      <div className="shrink-0 flex gap-1.5 overflow-x-auto pb-0.5">
         {teams.map((t) => {
           const isSelected = t.team_code === activeTeam.team_code;
           return (
             <button
               key={t.team_code}
               onClick={() => setSelectedCode(t.team_code)}
-              className={`touch-manipulation px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 border transition flex items-center gap-1.5 ${
+              className={`touch-manipulation px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 border transition flex items-center gap-1.5 ${
                 isSelected
-                  ? 'border-transparent font-semibold shadow-sm'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
+                  ? 'border-transparent font-bold shadow-sm'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
               style={isSelected ? { backgroundColor: t.color, color: t.textColor } : undefined}
             >
               <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: t.color }} />
               <span>{t.city}</span>
-              <span className="opacity-70 font-mono text-[11px]">({t.squadCount})</span>
+              <span className="opacity-75 font-mono text-[11px]">({t.squadCount})</span>
             </button>
           );
         })}
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0D1526] overflow-hidden">
+      {/* Main Card: compact fixed header + independently scrolling squad list */}
+      <div
+        className={`rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] overflow-hidden flex flex-col ${
+          boundedHeight ? 'flex-1 min-h-0' : 'max-h-[68vh]'
+        }`}
+      >
+        {/* Compact Header Card */}
         <div
-          className="px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="shrink-0 px-3 py-2 flex items-center justify-between gap-2"
           style={{ backgroundColor: activeTeam.color, color: activeTeam.textColor }}
         >
-          <div>
-            <h3 className="font-display font-bold text-xl leading-none">{activeTeam.city}</h3>
-            <p className="text-xs opacity-90 mt-1">
-              Owner: {activeTeam.ownerUsername || 'Available'}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h3 className="font-display font-bold text-lg leading-none truncate">{activeTeam.city}</h3>
+              {canClaim && (
+                <button
+                  onClick={() => onClaimTeam(activeTeam.team_code)}
+                  className="px-2 py-0.5 rounded bg-black/25 hover:bg-black/40 text-[10px] font-bold transition shrink-0"
+                >
+                  Claim
+                </button>
+              )}
+            </div>
+            <p className="text-[11px] opacity-90 truncate mt-0.5">
+              {activeTeam.ownerUsername || 'Available'}
             </p>
           </div>
-          <div className="flex items-center gap-4 text-right">
-            {canClaim && (
-              <button
-                onClick={() => onClaimTeam(activeTeam.team_code)}
-                className="px-3 py-1.5 rounded-md bg-black/25 hover:bg-black/40 text-xs font-semibold transition"
-              >
-                Claim Team
-              </button>
-            )}
+
+          <div className="flex items-center gap-3 text-right shrink-0">
             <div>
-              <div className="text-[10px] uppercase tracking-wider opacity-80">Purse Left</div>
-              <div className="font-display font-bold text-lg tabular-nums">
+              <div className="text-[9px] uppercase tracking-wider opacity-80 leading-none">Purse</div>
+              <div className="font-price font-bold text-base tabular-nums leading-tight">
                 {formatLakhs(activeTeam.remaining_purse)}
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider opacity-80">Net Spent</div>
-              <div className="font-display font-bold text-lg tabular-nums">
-                {formatLakhs(activeTeam.netSpent ?? (12000 - (activeTeam.remaining_purse || 0)))}
+              <div className="text-[9px] uppercase tracking-wider opacity-80 leading-none">Net</div>
+              <div className="font-price font-bold text-sm tabular-nums leading-tight">
+                {formatLakhs(netSpent)}
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider opacity-80">Squad Value</div>
-              <div className="font-display font-bold text-lg tabular-nums">
-                {formatLakhs(
-                  activeTeam.squadValue ??
-                    (activeTeam.squad || []).reduce((sum, p) => sum + Number(p.sold_price || 0), 0)
-                )}
+              <div className="text-[9px] uppercase tracking-wider opacity-80 leading-none">Val</div>
+              <div className="font-price font-bold text-sm tabular-nums leading-tight">
+                {formatLakhs(squadValue)}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-4 divide-x divide-slate-200 dark:divide-slate-800/80 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-[#080F1D] text-center">
-          <div className="py-2 px-2">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">Squad</div>
-            <div className="font-display font-bold text-sm tabular-nums text-slate-900 dark:text-white">
-              {activeTeam.squadCount} <span className="text-xs font-normal text-slate-500">/ {minSquad}-{maxSquad}</span>
-            </div>
+        {/* Compact Metrics Bar */}
+        <div className="shrink-0 grid grid-cols-4 divide-x divide-[var(--border-subtle)] border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] text-center py-1">
+          <div>
+            <span className="text-[10px] text-[var(--text-muted)] mr-1">Squad</span>
+            <strong className="font-price text-xs text-[var(--text-main)] tabular-nums">
+              {activeTeam.squadCount}/{minSquad}-{maxSquad}
+            </strong>
           </div>
-          <div className="py-2 px-2">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">Indian</div>
-            <div className="font-display font-bold text-sm tabular-nums text-emerald-400">{activeTeam.indianCount}</div>
+          <div>
+            <span className="text-[10px] text-[var(--text-muted)] mr-1">IND</span>
+            <strong className="font-price text-xs text-[var(--accent-tab)] tabular-nums">
+              {activeTeam.indianCount}
+            </strong>
           </div>
-          <div className="py-2 px-2">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">Overseas</div>
-            <div className="font-display font-bold text-sm tabular-nums text-cyan-400">
-              {activeTeam.overseasCount} <span className="text-xs font-normal text-slate-500">/ 8</span>
-            </div>
+          <div>
+            <span className="text-[10px] text-[var(--text-muted)] mr-1">OS</span>
+            <strong className="font-price text-xs text-[var(--accent-price)] tabular-nums">
+              {activeTeam.overseasCount}/8
+            </strong>
           </div>
-          <div className="py-2 px-2">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">Trades</div>
-            <div className="font-display font-bold text-sm tabular-nums text-sky-400">{teamTrades.length}</div>
+          <div>
+            <span className="text-[10px] text-[var(--text-muted)] mr-1">Trades</span>
+            <strong className="font-price text-xs text-[var(--text-main)] tabular-nums">
+              {teamTrades.length}
+            </strong>
           </div>
         </div>
 
-        <div className="p-3.5">
+        {/* Only the Player List Scrolls */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-3">
           {activeTeam.squad.length === 0 ? (
-            <div className="py-8 text-center text-slate-500 text-xs flex flex-col items-center gap-2">
+            <div className="py-8 text-center text-[var(--text-muted)] text-xs flex flex-col items-center gap-2">
               <Users className="w-6 h-6 opacity-40" />
               <span>No players purchased yet.</span>
             </div>
           ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800/70">
-              {activeTeam.squad.map((p) => (
-                <div key={p.player_id} className="py-2.5 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-sm text-slate-900 dark:text-white">{p.name}</span>
-                      <span className="text-xs">{getCountryFlag(p.country_code, p.nationality)}</span>
-                      {p.is_overseas && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300">OS</span>
-                      )}
-                      {p.available_for_trade && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
-                          Trade Open
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      {p.role} · {p.batting_hand}
-                    </div>
+            <>
+              {groupedSquad.byGroup.map((group) => (
+                <div key={group.id} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-tab)] border-b border-[var(--border-subtle)] pb-0.5">
+                    <span>{group.label}</span>
+                    <span className="font-mono text-[var(--text-muted)]">{group.players.length}</span>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="font-display font-bold text-sm tabular-nums text-emerald-400">
-                      {formatLakhs(p.sold_price)}
-                    </span>
-                    {isMyTeam && (
-                      <button
-                        onClick={() => onToggleTradeAvailability(p.player_id)}
-                        className={`touch-manipulation text-xs px-2.5 py-1 rounded-md border transition flex items-center gap-1 ${
-                          p.available_for_trade
-                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                        }`}
-                        title="Toggle trade availability"
-                      >
-                        <ArrowLeftRight className="w-3 h-3" />
-                        <span className="hidden sm:inline">
-                          {p.available_for_trade ? 'Listed' : 'Mark Trade'}
-                        </span>
-                      </button>
-                    )}
-                    {isHostOrCoHost && canReauction && onReauctionPlayer && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (confirm(`Re-auction ${p.name} as the next player? (${activeTeam.city} will be refunded ${formatLakhs(p.sold_price)})`)) {
-                            onReauctionPlayer(p.player_id);
-                          }
-                        }}
-                        className="touch-manipulation text-xs px-2 py-1 rounded-md border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 font-semibold flex items-center gap-1 transition"
-                        title="Re-auction spammed player as next player"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span className="hidden sm:inline">Re-Auction</span>
-                      </button>
-                    )}
-                  </div>
+                  {group.players.length === 0 ? (
+                    <div className="text-[11px] text-[var(--text-muted)] opacity-65 py-1 italic">
+                      None
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[var(--border-subtle)]">
+                      {group.players.map((p) => (
+                        <div key={p.player_id} className="py-1.5 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-medium text-xs sm:text-sm text-[var(--text-main)] truncate">
+                                {p.name}
+                              </span>
+                              <span className="text-xs">{getCountryFlag(p.country_code, p.nationality)}</span>
+                              {p.is_overseas && (
+                                <span className="text-[9px] font-semibold px-1 py-0.5 rounded bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                                  OS
+                                </span>
+                              )}
+                              {p.available_for_trade && (
+                                <span className="text-[9px] font-semibold px-1 py-0.5 rounded bg-[var(--accent-tab)]/20 text-[var(--accent-tab)]">
+                                  Trade Open
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-[var(--text-muted)]">{p.batting_hand}</div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="font-price font-bold text-sm tabular-nums text-[var(--accent-price)]">
+                              {formatLakhs(p.sold_price)}
+                            </span>
+                            {isMyTeam && (
+                              <button
+                                onClick={() => onToggleTradeAvailability(p.player_id)}
+                                className={`touch-manipulation text-[11px] px-2 py-1 rounded-md border transition flex items-center gap-1 ${
+                                  p.available_for_trade
+                                    ? 'border-[var(--accent-tab)] bg-[var(--accent-tab)]/15 text-[var(--accent-tab)]'
+                                    : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                                }`}
+                                title="Toggle trade availability"
+                              >
+                                <ArrowLeftRight className="w-3 h-3" />
+                                <span className="hidden sm:inline">
+                                  {p.available_for_trade ? 'Listed' : 'Trade'}
+                                </span>
+                              </button>
+                            )}
+                            {isHost && canReauction && onReauctionPlayer && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (
+                                    confirm(
+                                      `Undo sale and re-auction ${p.name} as the next player? (${activeTeam.city} will be refunded ${formatLakhs(p.sold_price)})`
+                                    )
+                                  ) {
+                                    onReauctionPlayer(p.player_id);
+                                  }
+                                }}
+                                className="touch-manipulation text-[11px] px-2 py-1 rounded-md border border-[var(--accent-tab)]/50 bg-[var(--accent-tab)]/15 hover:bg-[var(--accent-tab)]/25 text-[var(--text-main)] font-semibold flex items-center gap-1 transition"
+                                title="Undo sale (Host only)"
+                              >
+                                <RotateCcw className="w-3 h-3 text-[var(--accent-tab)]" />
+                                <span className="hidden sm:inline">Undo</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
-            </div>
+
+              {groupedSquad.missingOrUnknown.length > 0 && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)] border-b border-[var(--border-subtle)] pb-0.5">
+                    <span>Missing Bowling Type / Role</span>
+                    <span className="font-mono">{groupedSquad.missingOrUnknown.length}</span>
+                  </div>
+                  <div className="divide-y divide-[var(--border-subtle)]">
+                    {groupedSquad.missingOrUnknown.map((p) => (
+                      <div key={p.player_id} className="py-1.5 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium text-[var(--text-main)] truncate">
+                          {p.name} ({p.role || 'Unknown'})
+                        </span>
+                        <span className="font-price font-bold text-[var(--accent-price)] tabular-nums shrink-0">
+                          {formatLakhs(p.sold_price)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

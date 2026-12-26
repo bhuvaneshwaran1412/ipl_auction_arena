@@ -47,11 +47,11 @@ export default function AwardsModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center pt-10 sm:pt-16 p-3 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-700/80 bg-[#0D1526] p-4 sm:p-5 shadow-2xl space-y-4">
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5 shadow-2xl space-y-4">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-amber-400" />
-            <span className="font-display font-bold text-sm text-white">
+            <Trophy className="w-4 h-4 text-[var(--accent-price)]" />
+            <span className="font-display font-bold text-sm text-[var(--text-main)]">
               {isSummary ? 'Auction Awards Summary' : `Award ${step + 1} of ${awards.length}`}
             </span>
           </div>
@@ -59,7 +59,7 @@ export default function AwardsModal({
             <button
               type="button"
               onClick={onClose}
-              className="touch-manipulation p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800"
+              className="touch-manipulation p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)]"
               title="Close"
             >
               <X className="w-4 h-4" />
@@ -72,13 +72,13 @@ export default function AwardsModal({
             {awards.map((aw) => (
               <div
                 key={aw.id}
-                className="rounded-xl border border-slate-800 bg-[#080F1D] p-3 space-y-1.5"
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display font-bold text-xs uppercase tracking-wider text-amber-400">
+                  <span className="font-display font-bold text-xs uppercase tracking-wider text-[var(--accent-price)]">
                     {aw.title}
                   </span>
-                  <span className="text-[10px] text-slate-500">{aw.subtitle}</span>
+                  <span className="text-[10px] text-[var(--text-muted)]">{aw.subtitle}</span>
                 </div>
                 <div className="space-y-1">
                   {aw.winners.map((w, idx) => (
@@ -93,9 +93,9 @@ export default function AwardsModal({
                         >
                           {w.city}
                         </span>
-                        <span className="font-semibold text-white truncate">{w.playerName}</span>
+                        <span className="font-semibold text-[var(--text-main)] truncate">{w.playerName}</span>
                       </div>
-                      <span className="font-mono text-[11px] text-emerald-400 shrink-0">{w.metric}</span>
+                      <span className="font-mono text-[11px] text-[var(--accent-price)] shrink-0">{w.metric}</span>
                     </div>
                   ))}
                 </div>
@@ -104,18 +104,16 @@ export default function AwardsModal({
           </div>
         ) : (
           <div key={currentAward.id} className="space-y-4 py-1">
-            {/* Step 1: Title Drops In */}
             <div className="animate-award-title text-center space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-semibold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--accent-price)]/15 border border-[var(--accent-price)]/35 text-[var(--accent-price)] text-[11px] font-semibold uppercase tracking-wider">
                 <Trophy className="w-3.5 h-3.5" />
                 {currentAward.title}
               </div>
-              <p className="text-xs text-slate-400">{currentAward.subtitle}</p>
+              <p className="text-xs text-[var(--text-muted)]">{currentAward.subtitle}</p>
             </div>
 
-            {/* Step 2 (after short pause): Winner Card Flips with Light Confetti */}
             <div
-              className="animate-award-flip relative rounded-xl border p-4 text-center space-y-3 overflow-hidden bg-[#080F1D]"
+              className="animate-award-flip relative rounded-xl border p-4 text-center space-y-3 overflow-hidden bg-[var(--bg-surface)]"
               style={{ borderColor: accentColor }}
             >
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
@@ -126,7 +124,7 @@ export default function AwardsModal({
                       '--cx': `${b.cx}px`,
                       '--cy': `${b.cy}px`,
                       '--cr': `${b.cr}deg`,
-                      backgroundColor: b.id % 2 === 0 ? accentColor : '#fbbf24'
+                      backgroundColor: b.id % 2 === 0 ? accentColor : '#E9C46A'
                     }}
                     className="absolute w-2 h-2 rounded-[2px] animate-confetti"
                   />
@@ -134,7 +132,7 @@ export default function AwardsModal({
               </div>
 
               {currentAward.winners.length > 1 && (
-                <div className="relative text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                <div className="relative text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-price)]">
                   Tied Winners ({currentAward.winners.length})
                 </div>
               )}
@@ -143,7 +141,7 @@ export default function AwardsModal({
                 {currentAward.winners.map((w, idx) => (
                   <div
                     key={`${w.teamCode}-${idx}`}
-                    className={idx > 0 ? 'pt-3 border-t border-slate-800/80' : ''}
+                    className={idx > 0 ? 'pt-3 border-t border-[var(--border-subtle)]' : ''}
                   >
                     <span
                       className="inline-block px-3 py-1 rounded-md text-xs font-bold shadow-sm"
@@ -151,10 +149,10 @@ export default function AwardsModal({
                     >
                       {w.city}
                     </span>
-                    <div className="font-display font-bold text-xl text-white mt-2 leading-tight">
+                    <div className="font-display font-bold text-xl text-[var(--text-main)] mt-2 leading-tight">
                       {w.playerName}
                     </div>
-                    <div className="font-mono font-semibold text-sm text-emerald-400 mt-1">
+                    <div className="font-price font-semibold text-sm text-[var(--accent-price)] mt-1">
                       {w.metric}
                     </div>
                   </div>
@@ -170,13 +168,13 @@ export default function AwardsModal({
               <button
                 type="button"
                 onClick={onNext}
-                className="touch-manipulation w-full py-2.5 px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-1.5 transition"
+                className="touch-manipulation w-full py-2.5 px-4 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-black font-display font-bold text-sm flex items-center justify-center gap-1.5 transition"
               >
                 <span>{step === awards.length - 1 ? 'View Summary' : 'Next Award'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
-              <div className="w-full text-center text-xs text-slate-400 py-2">
+              <div className="w-full text-center text-xs text-[var(--text-muted)] py-2">
                 Waiting for host to advance...
               </div>
             )
@@ -184,7 +182,7 @@ export default function AwardsModal({
             <button
               type="button"
               onClick={onClose}
-              className="touch-manipulation w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition"
+              className="touch-manipulation w-full py-2.5 px-4 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] font-semibold text-xs transition"
             >
               Done
             </button>

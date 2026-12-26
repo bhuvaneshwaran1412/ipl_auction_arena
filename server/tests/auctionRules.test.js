@@ -73,6 +73,44 @@ test('validateBid supports jump hikes and enforces overseas/reserve limits', () 
   });
   assert.equal(cappedRes.valid, false);
   assert.match(cappedRes.reason, /max player cap/i);
+
+  // Per-team ₹20 Cr+ (default 1) and ₹15 Cr+ (default 3) caps, where 20 Cr+ counts in both
+  const withOne20Cr = [{ is_overseas: false, sold_price: 2100 }];
+  const blockSecond20Cr = validateBid({
+    room: baseRoom,
+    team: { team_code: 'CSK', remaining_purse: 9000 },
+    squadPlayers: withOne20Cr,
+    currentPlayer: { base_price: 200, is_overseas: false },
+    bidAmount: 2000
+  });
+  assert.equal(blockSecond20Cr.valid, false);
+  assert.match(blockSecond20Cr.reason, /20 Cr\+/);
+
+  // 20 Cr+ player counts toward 15 Cr+ cap: 1x 21Cr + 2x 16Cr = 3 players at 15Cr+ -> 4th 15Cr blocked
+  const withThree15Plus = [
+    { is_overseas: false, sold_price: 2100 },
+    { is_overseas: false, sold_price: 1600 },
+    { is_overseas: false, sold_price: 1500 }
+  ];
+  const blockFourth15Cr = validateBid({
+    room: baseRoom,
+    team: { team_code: 'CSK', remaining_purse: 6800 },
+    squadPlayers: withThree15Plus,
+    currentPlayer: { base_price: 200, is_overseas: false },
+    bidAmount: 1500
+  });
+  assert.equal(blockFourth15Cr.valid, false);
+  assert.match(blockFourth15Cr.reason, /15 Cr\+/);
+
+  // Turning caps off (0) allows unlimited 15Cr/20Cr buys
+  const offCapsAllow = validateBid({
+    room: { ...baseRoom, settings: { minSquad: 18, maxSquad: 25, max15CrPlayers: 0, max20CrPlayers: 0 } },
+    team: { team_code: 'CSK', remaining_purse: 6800 },
+    squadPlayers: withThree15Plus,
+    currentPlayer: { base_price: 200, is_overseas: false },
+    bidAmount: 2200
+  });
+  assert.equal(offCapsAllow.valid, true);
 });
 
 test('validateTrade allows post-auction results trading, enforces player exchange on both sides, and checks limits', () => {

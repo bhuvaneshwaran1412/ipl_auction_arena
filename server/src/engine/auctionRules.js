@@ -71,6 +71,30 @@ export function validateBid({
   }
   const minSquad = settings.minSquad ?? AUCTION_CONSTANTS.DEFAULT_MIN_SQUAD;
   const maxSquad = settings.maxSquad ?? AUCTION_CONSTANTS.DEFAULT_MAX_SQUAD;
+  const max15CrPlayers =
+    settings.max15CrPlayers === undefined ? 3 : Number(settings.max15CrPlayers || 0);
+  const max20CrPlayers =
+    settings.max20CrPlayers === undefined ? 1 : Number(settings.max20CrPlayers || 0);
+
+  if (bidAmount >= 2000 && max20CrPlayers > 0) {
+    const count20 = squadPlayers.filter((p) => Number(p.sold_price || 0) >= 2000).length;
+    if (count20 >= max20CrPlayers) {
+      return {
+        valid: false,
+        reason: `Limit reached: max ${max20CrPlayers} player(s) at ₹20 Cr+ per team.`
+      };
+    }
+  }
+
+  if (bidAmount >= 1500 && max15CrPlayers > 0) {
+    const count15 = squadPlayers.filter((p) => Number(p.sold_price || 0) >= 1500).length;
+    if (count15 >= max15CrPlayers) {
+      return {
+        valid: false,
+        reason: `Limit reached: max ${max15CrPlayers} player(s) at ₹15 Cr+ per team.`
+      };
+    }
+  }
 
   if (room.auction_phase === 'min_squad_completion' && squadPlayers.length >= minSquad) {
     return { valid: false, reason: 'Your team has already reached the minimum squad size.' };

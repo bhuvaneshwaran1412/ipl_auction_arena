@@ -46,25 +46,25 @@ function computeTeamFinancials({
 function PurseDeltaLabel({ delta }) {
   if (delta > 0) {
     return (
-      <span className="font-semibold text-emerald-400">
+      <span className="font-semibold text-[var(--accent-tab)]">
         increases by {formatLakhs(delta)}
       </span>
     );
   }
   if (delta < 0) {
     return (
-      <span className="font-semibold text-rose-400">
+      <span className="font-semibold text-[var(--accent-primary)]">
         decreases by {formatLakhs(Math.abs(delta))}
       </span>
     );
   }
-  return <span className="font-semibold text-slate-400">remains unchanged</span>;
+  return <span className="font-semibold text-[var(--text-muted)]">remains unchanged</span>;
 }
 
 function SideSummaryCard({ title, team, givingPlayers, receivingPlayers, financials, showAfterPurse = true }) {
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1221] p-3 space-y-2 text-xs">
-      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-slate-800">
+    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2 text-xs">
+      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="px-2 py-0.5 rounded text-[11px] font-bold shrink-0"
@@ -72,14 +72,14 @@ function SideSummaryCard({ title, team, givingPlayers, receivingPlayers, financi
           >
             {team?.city || team?.team_code}
           </span>
-          <span className="font-display font-bold text-slate-900 dark:text-white truncate">{title}</span>
+          <span className="font-display font-bold text-[var(--text-main)] truncate">{title}</span>
         </div>
         {financials.netDelta !== 0 && (
           <span
             className={`font-mono font-bold px-2 py-0.5 rounded text-[11px] shrink-0 ${
               financials.netDelta > 0
-                ? 'bg-emerald-500/15 text-emerald-400'
-                : 'bg-rose-500/15 text-rose-400'
+                ? 'bg-[var(--accent-tab)]/20 text-[var(--accent-tab)]'
+                : 'bg-[var(--accent-primary)]/20 text-[var(--accent-primary)]'
             }`}
           >
             {financials.netDelta > 0 ? `+${formatLakhs(financials.netDelta)}` : `-${formatLakhs(Math.abs(financials.netDelta))}`}
@@ -146,14 +146,14 @@ function SideSummaryCard({ title, team, givingPlayers, receivingPlayers, financi
             <span className="font-mono">+{formatLakhs(financials.cashReceived)}</span>
           </div>
         )}
-        <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-800 dark:text-slate-100">
+        <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-main)]">
           <span>
             Purse <PurseDeltaLabel delta={financials.netDelta} />
           </span>
           {showAfterPurse && (
-            <span className="font-mono text-[11px] text-slate-400">
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">
               {formatLakhs(financials.oldPurse)} <ArrowRight className="w-3 h-3 inline mx-0.5" />{' '}
-              <strong className={financials.newPurse < 0 ? 'text-rose-400' : 'text-white'}>
+              <strong className={financials.newPurse < 0 ? 'text-[var(--accent-primary)]' : 'text-[var(--accent-price)]'}>
                 {formatLakhs(financials.newPurse)}
               </strong>
             </span>
@@ -374,15 +374,15 @@ export default function TradeBoard({
   return (
     <div className="space-y-3.5">
       {/* Available for Trade Players */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0D1526] p-3.5">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
         <div className="flex items-center justify-between gap-2 mb-2">
-          <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-500">
+          <h3 className="font-display font-bold text-xs uppercase tracking-wider text-[var(--text-muted)]">
             Available for Trade ({availableForTrade.length})
           </h3>
-          <span className="text-[11px] text-slate-500">Any squad player can also be requested</span>
+          <span className="text-[11px] text-[var(--text-muted)]">Any squad player can also be requested</span>
         </div>
         {availableForTrade.length === 0 ? (
-          <p className="text-xs text-slate-500">No players marked available for trade yet.</p>
+          <p className="text-xs text-[var(--text-muted)]">No players marked available for trade yet.</p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {availableForTrade.map((p) => {
@@ -397,7 +397,7 @@ export default function TradeBoard({
                     setRequestPlayerIds([p.player_id]);
                     setIsFormOpen(true);
                   }}
-                  className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080F1D] hover:border-cyan-400/60 text-xs flex items-center gap-2 transition"
+                  className="px-2.5 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-tab)] text-xs flex items-center gap-2 transition"
                 >
                   <span
                     className="font-semibold px-1.5 py-0.5 rounded text-[10px]"
@@ -405,8 +405,8 @@ export default function TradeBoard({
                   >
                     {t?.city}
                   </span>
-                  <span className="font-medium text-slate-900 dark:text-white">{p.name}</span>
-                  <span className="text-emerald-400 font-mono text-[11px]">{formatLakhs(p.sold_price)}</span>
+                  <span className="font-medium text-[var(--text-main)]">{p.name}</span>
+                  <span className="text-[var(--accent-price)] font-mono text-[11px]">{formatLakhs(p.sold_price)}</span>
                 </button>
               );
             })}
@@ -416,14 +416,14 @@ export default function TradeBoard({
 
       {/* Two-Column Trade Builder */}
       {!isSpectator && myTeam && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0D1526] p-3.5 space-y-3">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <ArrowLeftRight className="w-4 h-4 text-cyan-400" />
+              <h3 className="font-display font-bold text-sm text-[var(--text-main)] flex items-center gap-2">
+                <ArrowLeftRight className="w-4 h-4 text-[var(--accent-tab)]" />
                 {counteringTradeId ? 'Counteroffer Builder' : 'Trade Builder'}
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Original auction prices move automatically with each player. Add optional cash if needed.
               </p>
             </div>
@@ -431,7 +431,7 @@ export default function TradeBoard({
               <button
                 type="button"
                 onClick={resetForm}
-                className="text-xs font-medium px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 text-slate-400 hover:text-white"
+                className="text-xs font-medium px-2.5 py-1 rounded-md border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
               >
                 Close
               </button>
@@ -439,7 +439,7 @@ export default function TradeBoard({
               <button
                 type="button"
                 onClick={() => setIsFormOpen(true)}
-                className="touch-manipulation px-3.5 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs transition shrink-0"
+                className="touch-manipulation px-3.5 py-1.5 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-black font-semibold text-xs transition shrink-0"
               >
                 + New Trade Offer
               </button>
@@ -447,20 +447,20 @@ export default function TradeBoard({
           </div>
 
           {isFormOpen && (
-            <form onSubmit={handlePropose} className="space-y-3.5 pt-3 border-t border-slate-200 dark:border-slate-800/80">
+            <form onSubmit={handlePropose} className="space-y-3.5 pt-3 border-t border-[var(--border-subtle)]">
               {error && (
-                <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs">
+                <div className="p-2.5 rounded-lg bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] text-xs">
                   {error}
                 </div>
               )}
 
               {/* Step 1: Select Opponent Team */}
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
                   Step 1 · Select Opponent Team
                 </label>
                 {otherOccupiedTeams.length === 0 ? (
-                  <p className="text-xs text-amber-400">No other occupied franchises available to trade with yet.</p>
+                  <p className="text-xs text-[var(--accent-price)]">No other occupied franchises available to trade with yet.</p>
                 ) : (
                   <select
                     value={targetTeam}
@@ -469,7 +469,7 @@ export default function TradeBoard({
                       setRequestPlayerIds([]);
                     }}
                     required
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#060B16] px-3 py-2 text-sm text-slate-900 dark:text-white"
+                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)]"
                   >
                     <option value="">Choose opponent franchise...</option>
                     {otherOccupiedTeams.map((t) => (
@@ -758,7 +758,7 @@ export default function TradeBoard({
               <button
                 type="submit"
                 disabled={submitting || !targetTeam || Boolean(builderWarning)}
-                className="touch-manipulation w-full sm:w-auto px-5 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 disabled:opacity-40 text-slate-950 font-semibold text-xs transition"
+                className="touch-manipulation w-full sm:w-auto px-5 py-2 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-40 text-black font-semibold text-xs transition"
               >
                 {submitting ? 'Sending Offer...' : counteringTradeId ? 'Send Counteroffer' : 'Send Trade Offer'}
               </button>
@@ -768,9 +768,9 @@ export default function TradeBoard({
       )}
 
       {/* Common Room Trade Board */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0D1526] divide-y divide-slate-200 dark:divide-slate-800/70 overflow-hidden">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] divide-y divide-[var(--border-subtle)] overflow-hidden">
         <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">
+          <h3 className="font-display font-bold text-sm text-[var(--text-main)]">
             Room Trade Board ({trades.length})
           </h3>
           <div className="flex flex-wrap gap-1">
@@ -786,8 +786,8 @@ export default function TradeBoard({
                 onClick={() => setFilterTab(tab.id)}
                 className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition ${
                   filterTab === tab.id
-                    ? 'bg-cyan-400 text-slate-950 font-semibold'
-                    : 'bg-slate-100 dark:bg-[#080F1D] text-slate-400 hover:text-white'
+                    ? 'bg-[var(--accent-tab)] text-white font-semibold'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
                 {tab.label}
@@ -881,10 +881,10 @@ export default function TradeBoard({
                   <span
                     className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded ${
                       tr.status === 'accepted'
-                        ? 'bg-emerald-500/15 text-emerald-400'
+                        ? 'bg-[var(--accent-tab)]/20 text-[var(--accent-tab)]'
                         : tr.status === 'rejected' || tr.status === 'cancelled' || tr.status === 'countered'
-                        ? 'bg-rose-500/15 text-rose-400'
-                        : 'bg-cyan-500/15 text-cyan-400'
+                        ? 'bg-[var(--accent-primary)]/20 text-[var(--accent-primary)]'
+                        : 'bg-[var(--accent-price)]/20 text-[var(--accent-price)]'
                     }`}
                   >
                     {roleBadge}
@@ -917,19 +917,19 @@ export default function TradeBoard({
                       <>
                         <button
                           onClick={() => onRespondTrade(tr.id, 'accept')}
-                          className="touch-manipulation px-3.5 py-1.5 rounded-md bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold flex items-center gap-1"
+                          className="touch-manipulation px-3.5 py-1.5 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-black text-xs font-semibold flex items-center gap-1"
                         >
                           <Check className="w-3.5 h-3.5" /> Accept Trade
                         </button>
                         <button
                           onClick={() => onRespondTrade(tr.id, 'reject')}
-                          className="touch-manipulation px-3 py-1.5 rounded-md bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 text-xs font-semibold flex items-center gap-1"
+                          className="touch-manipulation px-3 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--accent-primary)] text-xs font-semibold flex items-center gap-1"
                         >
                           <X className="w-3.5 h-3.5" /> Reject
                         </button>
                         <button
                           onClick={() => startCounter(tr)}
-                          className="touch-manipulation px-3 py-1.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 text-xs font-semibold flex items-center gap-1"
+                          className="touch-manipulation px-3 py-1.5 rounded-md bg-[var(--accent-tab)]/20 text-[var(--accent-tab)] text-xs font-semibold flex items-center gap-1"
                         >
                           <RefreshCw className="w-3.5 h-3.5" /> Counteroffer
                         </button>
@@ -938,7 +938,7 @@ export default function TradeBoard({
                     {isProposerOwner && (
                       <button
                         onClick={() => onRespondTrade(tr.id, 'cancel')}
-                        className="touch-manipulation px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-400 hover:text-white"
+                        className="touch-manipulation px-3 py-1.5 rounded-md border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]"
                       >
                         Cancel Offer
                       </button>

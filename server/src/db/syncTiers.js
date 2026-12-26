@@ -5,6 +5,7 @@ import { withTransaction } from './pool.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CSV_PATH = path.resolve(__dirname, '../../data/ipl_tiers.csv');
+const SEED_PATH = path.resolve(__dirname, '../../data/players.seed.json');
 
 function normalizeName(name = '') {
   return String(name).toLowerCase().trim().replace(/\s+/g, ' ');
@@ -92,6 +93,31 @@ export async function syncPlayerTiersAndRashid() {
        WHERE LOWER(REGEXP_REPLACE(TRIM(name), '\\s+', ' ', 'g')) = 'rashid khan'
          AND (is_overseas IS DISTINCT FROM TRUE OR nationality IS DISTINCT FROM 'Afghanistan')`
     );
+
+    // Also sync unambiguous stats_id values from players.seed.json onto existing DB players
+    const seedRaw = await fs.readFile(SEED_PATH, 'utf-8');
+    const seedData = JSON.parse(seedRaw);
+    const statsNames = [];
+    const statsSets = [];
+    const statsIds = [];
+    for (const setObj of seedData.sets || []) {
+      for (const p of setObj.players || []) {
+        statsNames.push(p.name);
+        statsSets.push(setObj.name);
+        statsIds.push(p.statsId || null);
+      }
+    }
+    if (statsNames.length > 0) {
+      await client.query(
+        `UPDATE players AS p
+         SET stats_id = v.stats_id
+         FROM (
+           SELECT UNNEST($1::text[]) AS name, UNNEST($2::text[]) AS set_name, UNNEST($3::text[]) AS stats_id
+         ) AS v
+         WHERE p.name = v.name AND p.set_name = v.set_name AND p.stats_id IS DISTINCT FROM v.stats_id`,
+        [statsNames, statsSets, statsIds]
+      );
+    }
 
     return report;
   });

@@ -9,6 +9,42 @@ const HIKE_OPTIONS = [
   { label: '+2 Cr', lakhs: 200 }
 ];
 
+export function formatPlayerStatsLine(player) {
+  const stats = player?.stats;
+  if (!stats || !stats.m || Number(stats.m) <= 0) {
+    return 'New talent';
+  }
+  const m = Number(stats.m);
+  const r = Number(stats.r || 0);
+  const w = Number(stats.w || 0);
+  const sr = stats.sr !== null && stats.sr !== undefined ? Math.round(Number(stats.sr)) : null;
+  const econ = stats.econ !== null && stats.econ !== undefined ? Number(stats.econ).toFixed(1) : null;
+  const role = player.role || '';
+
+  const fmtInt = (n) => Number(n).toLocaleString('en-US');
+
+  if (m >= 1 && m <= 9) {
+    if (role === 'Batter' || role === 'Wicket-Keeper') {
+      return `New · ${m} M · ${fmtInt(r)} R`;
+    }
+    if (w > 0) {
+      return `New · ${m} M · ${w} W`;
+    }
+    if (r > 0) {
+      return `New · ${m} M · ${fmtInt(r)} R`;
+    }
+    return `New · ${m} M · 0 W`;
+  }
+
+  if (role === 'All-Rounder') {
+    return `T20 · ${fmtInt(r)} R · SR ${sr ?? '-'} · ${w} W`;
+  }
+  if (role === 'Fast Bowler' || role === 'Spinner' || role === 'Bowler') {
+    return `T20 · ${m} M · ${w} W · E ${econ ?? '-'}`;
+  }
+  return `T20 · ${m} M · ${fmtInt(r)} R · SR ${sr ?? '-'}`;
+}
+
 export function BidDock({
   player,
   currentBid = 0,
@@ -80,6 +116,9 @@ export function BidDock({
 
     const minSquad = settings?.minSquad ?? 18;
     const maxSquad = settings?.maxSquad ?? 25;
+    const max15CrPlayers = settings?.max15CrPlayers === undefined ? 3 : Number(settings.max15CrPlayers || 0);
+    const max20CrPlayers = settings?.max20CrPlayers === undefined ? 1 : Number(settings.max20CrPlayers || 0);
+    const mySquad = myTeam?.squad || [];
 
     if (auctionPhase === 'min_squad_completion' && myTeam?.squadCount >= minSquad) {
       return 'Min Squad Complete';
@@ -89,6 +128,14 @@ export function BidDock({
     }
     if (player.is_overseas && myTeam?.overseasCount >= 8) {
       return '8/8 Overseas Limit';
+    }
+    if (amount >= 2000 && max20CrPlayers > 0) {
+      const c20 = mySquad.filter((p) => Number(p.sold_price || 0) >= 2000).length;
+      if (c20 >= max20CrPlayers) return `Max ₹20Cr+ (${max20CrPlayers})`;
+    }
+    if (amount >= 1500 && max15CrPlayers > 0) {
+      const c15 = mySquad.filter((p) => Number(p.sold_price || 0) >= 1500).length;
+      if (c15 >= max15CrPlayers) return `Max ₹15Cr+ (${max15CrPlayers})`;
     }
     if (myTeam && myTeam.remaining_purse < amount) {
       return 'Insufficient Purse';
@@ -120,11 +167,10 @@ export function BidDock({
   const hikeBase = currentBid > 0 ? currentBid : (player?.base_price || 0);
 
   return (
-    <div className="bg-white dark:bg-[#0B1324] border-t border-slate-200 dark:border-slate-800/90">
-      {/* Quick Hike Options Row (Owner Only, when live/active) */}
+    <div className="bg-[var(--bg-card)] border-t border-[var(--border-subtle)]">
       {!isSpectator && player && (
-        <div className="px-3 pt-2 pb-1 sm:px-4 flex items-center gap-1.5 overflow-x-auto">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 shrink-0 mr-0.5">
+        <div className="px-2.5 pt-1.5 pb-1 sm:px-3.5 flex items-center gap-1.5 overflow-x-auto">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] shrink-0 mr-0.5">
             Hike:
           </span>
           {HIKE_OPTIONS.map((opt) => {
@@ -141,32 +187,31 @@ export function BidDock({
                     ? `Hike cooldown active for all teams (${hikeCooldownSec}s)`
                     : `Jump bid to ${formatLakhs(hikeTarget)}`
                 }
-                className="touch-manipulation px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E36] hover:border-cyan-400/70 hover:text-cyan-400 disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-200 shrink-0 transition"
+                className="touch-manipulation px-2 py-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-tab)] hover:text-[var(--accent-tab)] disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono font-semibold text-[var(--text-main)] shrink-0 transition"
               >
                 {opt.label}
               </button>
             );
           })}
           {hikeCooldownSec > 0 && (
-            <span className="ml-auto shrink-0 text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 tabular-nums">
-              Cooldown {hikeCooldownSec}s
+            <span className="ml-auto shrink-0 text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[var(--accent-primary)]/20 border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] tabular-nums">
+              {hikeCooldownSec}s
             </span>
           )}
         </div>
       )}
 
-      {/* Main Static Bid Row */}
-      <div className="px-3 py-2 sm:px-4 flex items-center justify-between gap-2">
+      <div className="px-2.5 py-1.5 sm:px-3.5 flex items-center justify-between gap-2">
         <div className="shrink-0">
           {isSpectator ? (
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="font-semibold text-slate-800 dark:text-slate-200 block">Spectator</span>
+            <div className="text-[11px] text-[var(--text-muted)]">
+              <span className="font-semibold text-[var(--text-main)] block">Spectator</span>
               <span className="text-[10px]">View Only</span>
             </div>
           ) : (
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[10px] text-[var(--text-muted)] leading-tight">
               Purse
-              <span className="font-display font-bold text-sm tabular-nums text-emerald-400 block leading-tight">
+              <span className="font-price font-bold text-base tabular-nums text-[var(--accent-price)] block leading-none mt-0.5">
                 {formatLakhs(myTeam?.remaining_purse)}
               </span>
             </div>
@@ -178,7 +223,7 @@ export function BidDock({
             type="button"
             onClick={() => lateJoinEnabled && occupiedCount < 10 && (onOpenClaimTeam || onOpenSquads)?.()}
             disabled={!lateJoinEnabled || occupiedCount >= 10}
-            className="touch-manipulation flex-1 py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E36] disabled:opacity-50 text-slate-700 dark:text-slate-200 font-display font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-1.5"
+            className="touch-manipulation flex-1 py-2.5 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] disabled:opacity-50 text-[var(--text-main)] font-display font-semibold text-sm transition flex items-center justify-center gap-1.5"
           >
             <Gavel className="w-3.5 h-3.5 shrink-0 opacity-75" />
             <span className="truncate">
@@ -192,7 +237,7 @@ export function BidDock({
             type="button"
             onClick={() => handleSeamlessBid(nextBid)}
             disabled={Boolean(bidBlockReason) || submitting}
-            className="touch-manipulation flex-1 py-2.5 px-3.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 disabled:bg-slate-200 dark:disabled:bg-slate-800/90 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed text-slate-950 font-display font-bold text-sm sm:text-base active:scale-[0.98] transition flex items-center justify-center gap-1.5 shadow-sm"
+            className="touch-manipulation flex-1 py-2.5 px-3 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-muted)] disabled:cursor-not-allowed text-black font-display font-bold text-base active:scale-[0.98] transition flex items-center justify-center gap-1.5 shadow-sm"
           >
             <Gavel className="w-4 h-4 shrink-0" />
             <span className="truncate">
@@ -209,18 +254,20 @@ export function BidDock({
           <button
             type="button"
             onClick={onOpenPurseModal}
-            className="touch-manipulation p-2.5 rounded-xl border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E36] hover:border-cyan-400/50 text-slate-600 dark:text-slate-200 transition"
+            className="touch-manipulation px-2 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-tab)] text-[var(--text-main)] transition flex flex-col items-center justify-center min-w-[42px]"
             title="All Franchises Purse & Squads"
           >
-            <Wallet className="w-4 h-4" />
+            <Wallet className="w-3.5 h-3.5 text-[var(--accent-price)]" />
+            <span className="text-[9px] font-medium leading-tight mt-0.5 text-[var(--text-muted)]">Purse</span>
           </button>
           <button
             type="button"
             onClick={onOpenPlayersModal}
-            className="touch-manipulation p-2.5 rounded-xl border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E36] hover:border-cyan-400/50 text-slate-600 dark:text-slate-200 transition"
+            className="touch-manipulation px-2 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-tab)] text-[var(--text-main)] transition flex flex-col items-center justify-center min-w-[42px]"
             title="View Sets & Players"
           >
-            <List className="w-4 h-4" />
+            <List className="w-3.5 h-3.5 text-[var(--accent-tab)]" />
+            <span className="text-[9px] font-medium leading-tight mt-0.5 text-[var(--text-muted)]">Sets</span>
           </button>
         </div>
       </div>
@@ -232,6 +279,8 @@ export default function PlayerCard({
   player,
   currentBid,
   highestBidderTeamCode,
+  myTeamCode = null,
+  saleOutcome = null,
   recentBids = [],
   phaseEndsAt,
   totalDurationSec = 10,
@@ -280,128 +329,216 @@ export default function PlayerCard({
   const highestTeam = highestBidderTeamCode ? TEAM_MAP[highestBidderTeamCode] : null;
   const flag = player ? getCountryFlag(player.country_code, player.nationality) : '';
   const isUrgent = !isPaused && secondsLeft > 0 && secondsLeft <= 3;
+  const statsLine = useMemo(() => (player ? formatPlayerStatsLine(player) : ''), [player]);
+
+  const isLeading = Boolean(!isSpectator && myTeamCode && highestBidderTeamCode === myTeamCode);
+  const isOutbid = Boolean(!isSpectator && myTeamCode && highestBidderTeamCode && highestBidderTeamCode !== myTeamCode);
+
+  const soldTeam = saleOutcome?.teamCode ? TEAM_MAP[saleOutcome.teamCode] : null;
 
   return (
     <div
-      className={`rounded-xl border bg-white dark:bg-[#0D1526] shadow-sm overflow-hidden transition-shadow duration-300 ${
+      className={`rounded-xl border bg-[var(--bg-card)] shadow-sm overflow-hidden transition-shadow duration-300 ${
         watchlistGlow
-          ? 'border-amber-400/80 ring-2 ring-amber-400/50 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
-          : 'border-slate-200 dark:border-slate-800/90'
+          ? 'border-[var(--accent-price)] ring-2 ring-[var(--accent-price)]/50'
+          : 'border-[var(--border-subtle)]'
       }`}
     >
-      <div className="h-1 w-full bg-slate-200 dark:bg-[#060B16] overflow-hidden">
+      <div className="h-1 w-full bg-[var(--bg-surface)] overflow-hidden">
         <div
           className={`h-full transition-colors duration-200 ${
-            isPaused ? 'bg-slate-500' : isUrgent ? 'bg-rose-500' : 'bg-cyan-400'
+            saleOutcome
+              ? 'bg-[var(--accent-tab)]'
+              : isPaused
+              ? 'bg-[var(--text-muted)]'
+              : isUrgent
+              ? 'bg-[var(--accent-primary)]'
+              : 'bg-[var(--accent-tab)]'
           }`}
-          style={{ width: `${progress}%` }}
+          style={{ width: saleOutcome ? '100%' : `${progress}%` }}
         />
       </div>
 
-      {!player ? (
-        <div className="p-5 text-center">
-          <p className="text-sm text-slate-400 animate-pulse">Preparing next player...</p>
-        </div>
-      ) : (
-        <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3.5">
-          <div className="relative shrink-0">
-            <div className="w-14 h-16 sm:w-16 sm:h-20 rounded-xl bg-slate-100 dark:bg-[#131E36] border border-slate-200 dark:border-slate-700/80 flex items-center justify-center overflow-hidden">
-              {player.image_url && !imgError ? (
-                <img
-                  src={player.image_url}
-                  alt={player.name}
-                  onError={() => setImgError(true)}
-                  className="w-full h-full object-cover object-top"
-                />
-              ) : (
-                <User className="w-6 h-6 text-slate-400 dark:text-slate-500" />
-              )}
-            </div>
-            <span
-              className={`absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full font-mono font-bold text-[11px] leading-none shadow-md ${
-                isPaused
-                  ? 'bg-slate-600 text-white'
-                  : isUrgent
-                  ? 'bg-rose-500 text-white animate-pulse-fast'
-                  : 'bg-cyan-400 text-slate-950'
-              }`}
-            >
-              {isPaused ? '||' : `${secondsLeft}s`}
-            </span>
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-400 mb-0.5">
-              <span className="font-semibold text-cyan-500 dark:text-cyan-400">{player.role}</span>
-              <span>·</span>
-              <span>{flag} {player.nationality}</span>
-              <span>·</span>
-              <span className="font-mono text-slate-500">{player.set_name}</span>
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white truncate leading-tight">
-                    {player.name}
-                  </h2>
-                  {!isSpectator && onToggleWatchlist && (
-                    <button
-                      type="button"
-                      onClick={() => onToggleWatchlist(player.player_id)}
-                      className="touch-manipulation p-1 rounded-md hover:bg-slate-800/50 transition shrink-0"
-                      title={isWatchlisted ? 'Remove from private watchlist' : 'Add to private watchlist'}
-                      aria-label="Toggle watchlist"
-                    >
-                      <Star
-                        className={`w-4 h-4 ${
-                          isWatchlisted ? 'fill-amber-400 text-amber-400' : 'text-slate-400 hover:text-amber-300'
-                        }`}
-                      />
-                    </button>
-                  )}
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {player.batting_hand}
-                  {player.bowling_style && player.bowling_style !== 'N/A' ? ` · ${player.bowling_style}` : ''}
-                </div>
+      {/* Fixed card body height so SOLD overlay & live player card never shift layout or push chat */}
+      <div className="h-[116px] sm:h-[124px] px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col justify-center">
+        {saleOutcome ? (
+          <div className="w-full flex items-center justify-between gap-3 animate-enter">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-12 h-16 sm:w-14 sm:h-[72px] rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-center overflow-hidden shrink-0">
+                {saleOutcome.player?.image_url ? (
+                  <img
+                    src={saleOutcome.player.image_url}
+                    alt={saleOutcome.player.name}
+                    className="w-full h-full object-cover object-top"
+                  />
+                ) : (
+                  <User className="w-5 h-5 text-[var(--text-muted)]" />
+                )}
               </div>
-
-              <div className="text-right shrink-0">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                  {highestTeam ? 'Current' : 'Base'}
-                </div>
-                <div className="font-display font-bold text-lg sm:text-2xl tabular-nums text-emerald-400 leading-none">
-                  {currentBid > 0 ? formatLakhs(currentBid) : formatLakhs(player.base_price)}
-                </div>
-                {highestTeam && (
+              <div className="min-w-0">
+                <span
+                  className={`inline-block px-2 py-0.5 rounded font-display font-bold text-xs tracking-wider uppercase ${
+                    saleOutcome.type === 'sold'
+                      ? 'bg-[var(--accent-primary)] text-black'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
+                  }`}
+                >
+                  {saleOutcome.type === 'sold' ? 'SOLD' : 'UNSOLD'}
+                </span>
+                <h2 className="font-display font-bold text-lg sm:text-xl text-[var(--text-main)] truncate leading-tight mt-0.5">
+                  {saleOutcome.player?.name}
+                </h2>
+                {saleOutcome.type === 'sold' && soldTeam ? (
                   <span
-                    className="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded"
-                    style={{ backgroundColor: highestTeam.color, color: highestTeam.textColor }}
+                    className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded"
+                    style={{ backgroundColor: soldTeam.color, color: soldTeam.textColor }}
                   >
-                    {highestTeam.city}
+                    {soldTeam.city}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
+                    Moves to Unsold round
                   </span>
                 )}
               </div>
             </div>
-          </div>
-        </div>
-      )}
 
-      {player && recentBids.length > 0 && (
-        <div className="px-3.5 py-1 sm:px-4 border-t border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#080F1D] flex items-center gap-1.5 overflow-x-auto text-[11px] text-slate-400">
-          {recentBids.map((b, idx) => {
+            {saleOutcome.type === 'sold' && (
+              <div className="text-right shrink-0">
+                <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Final Price</div>
+                <div className="font-price font-bold text-2xl sm:text-3xl tabular-nums text-[var(--accent-price)] leading-none mt-0.5">
+                  {formatLakhs(saleOutcome.price)}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : !player ? (
+          <div className="w-full text-center text-xs text-[var(--text-muted)]">
+            Waiting for next player...
+          </div>
+        ) : (
+          <div className="w-full flex flex-col gap-1">
+            <div className="w-full flex items-center gap-2.5">
+              <div className="relative shrink-0">
+                <div className="w-12 h-14 sm:w-14 sm:h-16 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-center overflow-hidden">
+                  {player.image_url && !imgError ? (
+                    <img
+                      src={player.image_url}
+                      alt={player.name}
+                      onError={() => setImgError(true)}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    <User className="w-5 h-5 text-[var(--text-muted)]" />
+                  )}
+                </div>
+                <span
+                  className={`absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full font-mono font-bold text-[11px] leading-none shadow-md ${
+                    isPaused
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-subtle)]'
+                      : isUrgent
+                      ? 'bg-[var(--accent-primary)] text-black animate-pulse-fast'
+                      : 'bg-[var(--accent-tab)] text-white'
+                  }`}
+                >
+                  {isPaused ? '||' : `${secondsLeft}s`}
+                </span>
+              </div>
+
+              <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1 text-[11px] text-[var(--text-muted)] truncate">
+                    <span className="font-semibold text-[var(--accent-tab)] shrink-0">{player.role}</span>
+                    <span>·</span>
+                    <span className="truncate">{flag} {player.nationality}</span>
+                    <span>·</span>
+                    <span className="font-mono shrink-0">{player.set_name}</span>
+                  </div>
+
+                  <div className="flex items-center gap-1 min-w-0 mt-0.5">
+                    <h2 className="font-display font-bold text-lg sm:text-xl text-[var(--text-main)] truncate leading-tight">
+                      {player.name}
+                    </h2>
+                    {!isSpectator && onToggleWatchlist && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleWatchlist(player.player_id)}
+                        className="touch-manipulation p-0.5 rounded hover:bg-[var(--bg-surface)] transition shrink-0"
+                        title={isWatchlisted ? 'Remove from private watchlist' : 'Add to private watchlist'}
+                        aria-label="Toggle watchlist"
+                      >
+                        <Star
+                          className={`w-3.5 h-3.5 ${
+                            isWatchlisted ? 'fill-[var(--accent-price)] text-[var(--accent-price)]' : 'text-[var(--text-muted)]'
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="text-[11px] text-[var(--text-muted)] truncate leading-tight mt-0.5">
+                    {player.batting_hand}
+                    {player.bowling_style && player.bowling_style !== 'N/A' ? ` · ${player.bowling_style}` : ''}
+                  </div>
+                </div>
+
+                <div className="text-right shrink-0 flex flex-col items-end">
+                  <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] leading-none">
+                    {highestTeam ? 'Current Bid' : 'Base'}
+                  </div>
+                  <div className="font-price font-bold text-xl sm:text-2xl tabular-nums text-[var(--accent-price)] leading-none mt-0.5">
+                    {currentBid > 0 ? formatLakhs(currentBid) : formatLakhs(player.base_price)}
+                  </div>
+                  {highestTeam && (
+                    <div className="mt-1 flex items-center gap-1 justify-end flex-nowrap">
+                      <span
+                        className="text-[10px] font-bold px-1.5 py-0.5 rounded leading-none"
+                        style={{ backgroundColor: highestTeam.color, color: highestTeam.textColor }}
+                      >
+                        {highestTeam.city}
+                      </span>
+                      {isLeading && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded leading-none bg-[var(--accent-tab)] text-white">
+                          You're leading
+                        </span>
+                      )}
+                      {isOutbid && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded leading-none bg-[#EF4444] text-black">
+                          Outbid
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="text-[11px] text-[var(--text-muted)] whitespace-nowrap truncate leading-none pt-0.5">
+              {statsLine}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Fixed height recent bids strip so card never jumps in height */}
+      <div className="h-[26px] px-3 sm:px-4 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center gap-1.5 overflow-x-auto text-[11px] text-[var(--text-muted)]">
+        {player && !saleOutcome && recentBids.length > 0 ? (
+          recentBids.map((b, idx) => {
             const t = TEAM_MAP[b.teamCode];
             return (
               <span key={`${b.teamCode}-${b.amount}-${idx}`} className="inline-flex items-center gap-1 shrink-0">
-                {idx > 0 && <span className="text-slate-600">→</span>}
-                <span className="font-medium" style={{ color: t?.color }}>{t?.city}</span>
-                <span className="font-mono text-[10px] text-slate-300">{formatLakhs(b.amount)}</span>
+                {idx > 0 && <span className="opacity-50">→</span>}
+                <span className="font-semibold" style={{ color: t?.color }}>{t?.city}</span>
+                <span className="font-mono text-[10px] text-[var(--text-price)]">{formatLakhs(b.amount)}</span>
               </span>
             );
-          })}
-        </div>
-      )}
+          })
+        ) : (
+          <span className="text-[10px] opacity-70 truncate">
+            {saleOutcome ? 'Loading next player...' : player ? `Set ${player.set_name} · Base ${formatLakhs(player.base_price)}` : ''}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

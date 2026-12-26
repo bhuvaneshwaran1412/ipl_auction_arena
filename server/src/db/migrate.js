@@ -18,11 +18,13 @@ CREATE TABLE IF NOT EXISTS players (
   image_url TEXT,
   tier TEXT,
   score INTEGER,
+  stats_id TEXT,
   UNIQUE (name, set_name)
 );
 
 ALTER TABLE players ADD COLUMN IF NOT EXISTS tier TEXT;
 ALTER TABLE players ADD COLUMN IF NOT EXISTS score INTEGER;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS stats_id TEXT;
 
 CREATE TABLE IF NOT EXISTS rooms (
   id SERIAL PRIMARY KEY,
@@ -199,6 +201,22 @@ CREATE TABLE IF NOT EXISTS room_kicks (
   device_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS site_visitors (
+  day_key DATE NOT NULL,
+  device_id TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (day_key, device_id)
+);
+
+CREATE TABLE IF NOT EXISTS site_stats (
+  id TEXT PRIMARY KEY,
+  total_visitors INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO site_stats (id, total_visitors) VALUES ('global', 0)
+ON CONFLICT (id) DO NOTHING;
 
 CREATE INDEX IF NOT EXISTS idx_room_kicks_lookup ON room_kicks (room_id, session_id, device_id);
 

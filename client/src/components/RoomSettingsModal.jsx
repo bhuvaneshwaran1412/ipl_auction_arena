@@ -2,15 +2,23 @@ import { useState } from 'react';
 import { X, Shield, Download, RefreshCw, Upload } from 'lucide-react';
 import { API_URL } from '../context/SocketContext.jsx';
 
-export default function RoomSettingsModal({ settings, onSave, onClose }) {
+export default function RoomSettingsModal({ settings, roomStatus = 'waiting', onSave, onClose }) {
   const [bidTimerSec, setBidTimerSec] = useState(settings?.bidTimerSec ?? 10);
   const [minSquad, setMinSquad] = useState(settings?.minSquad ?? 18);
   const [maxSquad, setMaxSquad] = useState(settings?.maxSquad ?? 25);
   const [maxPlayerPriceCr, setMaxPlayerPriceCr] = useState(
     settings?.maxPlayerPrice > 0 ? String(settings.maxPlayerPrice / 100) : ''
   );
+  const initialMax15 = settings?.max15CrPlayers === undefined ? 3 : Number(settings.max15CrPlayers || 0);
+  const initialMax20 = settings?.max20CrPlayers === undefined ? 1 : Number(settings.max20CrPlayers || 0);
+  const [max15CrEnabled, setMax15CrEnabled] = useState(initialMax15 > 0);
+  const [max15CrPlayers, setMax15CrPlayers] = useState(initialMax15 > 0 ? initialMax15 : 3);
+  const [max20CrEnabled, setMax20CrEnabled] = useState(initialMax20 > 0);
+  const [max20CrPlayers, setMax20CrPlayers] = useState(initialMax20 > 0 ? initialMax20 : 1);
   const [lateJoin, setLateJoin] = useState(settings?.lateJoin ?? true);
   const [error, setError] = useState('');
+
+  const isPreAuction = roomStatus === 'waiting' || roomStatus === 'countdown';
 
   // App-admin-only backup controls (authenticated strictly by server-side ADMIN_SECRET)
   const [showAdminPanel, setShowAdminPanel] = useState(false);
@@ -117,6 +125,12 @@ export default function RoomSettingsModal({ settings, onSave, onClose }) {
         minSquad: Number(minSquad),
         maxSquad: Number(maxSquad),
         maxPlayerPrice: maxPlayerPriceCr ? Math.round(Number(maxPlayerPriceCr) * 100) : 0,
+        ...(isPreAuction
+          ? {
+              max15CrPlayers: max15CrEnabled ? Math.max(1, Number(max15CrPlayers || 3)) : 0,
+              max20CrPlayers: max20CrEnabled ? Math.max(1, Number(max20CrPlayers || 1)) : 0
+            }
+          : {}),
         lateJoin
       });
       onClose();
@@ -126,26 +140,26 @@ export default function RoomSettingsModal({ settings, onSave, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] p-5 shadow-2xl">
-        <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5 shadow-2xl">
+        <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-[var(--border-subtle)]">
+          <h3 className="font-display font-bold text-lg text-[var(--text-main)]">
             Room Settings
           </h3>
-          <button onClick={onClose} className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <button onClick={onClose} className="p-1.5 rounded-md hover:bg-[var(--bg-surface)] text-[var(--text-muted)]">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {error && (
-          <div className="mb-3 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs">
+          <div className="mb-3 p-2.5 rounded-lg bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] text-xs">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
               Normal Auction Timer (seconds)
             </label>
             <input
@@ -154,13 +168,13 @@ export default function RoomSettingsModal({ settings, onSave, onClose }) {
               max={60}
               value={bidTimerSec}
               onChange={(e) => setBidTimerSec(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#060B16] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)]"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
                 Min Squad Size
               </label>
               <input
@@ -169,11 +183,11 @@ export default function RoomSettingsModal({ settings, onSave, onClose }) {
                 max={25}
                 value={minSquad}
                 onChange={(e) => setMinSquad(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#060B16] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
                 Max Squad Size
               </label>
               <input
@@ -182,13 +196,13 @@ export default function RoomSettingsModal({ settings, onSave, onClose }) {
                 max={35}
                 value={maxSquad}
                 onChange={(e) => setMaxSquad(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#060B16] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
               Max Purse per Player (Cr, optional)
             </label>
             <input
@@ -199,34 +213,95 @@ export default function RoomSettingsModal({ settings, onSave, onClose }) {
               placeholder="No limit (e.g. 25)"
               value={maxPlayerPriceCr}
               onChange={(e) => setMaxPlayerPriceCr(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#060B16] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)]"
             />
           </div>
 
-          <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#060B16] cursor-pointer">
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-main)]">
+                High-Price Player Caps (per team)
+              </span>
+              {!isPreAuction && (
+                <span className="text-[10px] text-[var(--text-muted)]">Locked after start</span>
+              )}
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+              A ₹20 Cr+ buy counts in both ₹15 Cr+ and ₹20 Cr+ limits.
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-main)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={max15CrEnabled}
+                    disabled={!isPreAuction}
+                    onChange={(e) => setMax15CrEnabled(e.target.checked)}
+                    className="accent-[var(--accent-tab)]"
+                  />
+                  ₹15 Cr+ Max
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={25}
+                  disabled={!isPreAuction || !max15CrEnabled}
+                  value={max15CrEnabled ? max15CrPlayers : ''}
+                  placeholder="Off"
+                  onChange={(e) => setMax15CrPlayers(e.target.value)}
+                  className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-main)] disabled:opacity-45"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-main)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={max20CrEnabled}
+                    disabled={!isPreAuction}
+                    onChange={(e) => setMax20CrEnabled(e.target.checked)}
+                    className="accent-[var(--accent-tab)]"
+                  />
+                  ₹20 Cr+ Max
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={25}
+                  disabled={!isPreAuction || !max20CrEnabled}
+                  value={max20CrEnabled ? max20CrPlayers : ''}
+                  placeholder="Off"
+                  onChange={(e) => setMax20CrPlayers(e.target.value)}
+                  className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-main)] disabled:opacity-45"
+                />
+              </div>
+            </div>
+          </div>
+
+          <label className="flex items-center justify-between p-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] cursor-pointer">
             <div>
-              <div className="text-sm font-medium text-slate-900 dark:text-white">Allow Late Joining</div>
-              <div className="text-xs text-slate-500">New users can claim empty teams mid-auction</div>
+              <div className="text-sm font-medium text-[var(--text-main)]">Allow Late Joining</div>
+              <div className="text-xs text-[var(--text-muted)]">New users can claim empty teams mid-auction</div>
             </div>
             <input
               type="checkbox"
               checked={lateJoin}
               onChange={(e) => setLateJoin(e.target.checked)}
-              className="w-4 h-4 accent-cyan-400"
+              className="w-4 h-4 accent-[var(--accent-tab)]"
             />
           </label>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"
+              className="px-4 py-2 rounded-lg border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-main)]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs"
+              className="px-4 py-2 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-black font-semibold text-xs"
             >
               Save Settings
             </button>

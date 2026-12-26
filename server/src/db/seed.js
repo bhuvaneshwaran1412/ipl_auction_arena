@@ -118,13 +118,14 @@ export async function seedPlayers({ enrich = false } = {}) {
         const battingHand = p.battingHand || 'Right-Handed';
         const bowlingStyle = p.bowlingStyle || 'N/A';
         const imageUrl = p.imageUrl ?? enriched.imageUrl ?? null;
+        const statsId = p.statsId || null;
 
         await client.query(
           `INSERT INTO players (
             name, set_name, set_order, player_order, is_accelerated,
             base_price, nationality, country_code, is_overseas,
-            role, batting_hand, bowling_style, image_url
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+            role, batting_hand, bowling_style, image_url, stats_id
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
           ON CONFLICT (name, set_name) DO UPDATE SET
             set_order = EXCLUDED.set_order,
             player_order = EXCLUDED.player_order,
@@ -136,11 +137,12 @@ export async function seedPlayers({ enrich = false } = {}) {
             role = EXCLUDED.role,
             batting_hand = EXCLUDED.batting_hand,
             bowling_style = EXCLUDED.bowling_style,
-            image_url = COALESCE(EXCLUDED.image_url, players.image_url)`,
+            image_url = COALESCE(EXCLUDED.image_url, players.image_url),
+            stats_id = EXCLUDED.stats_id`,
           [
             p.name, setName, setOrder, playerOrder, isAccelerated,
             basePrice, nationality, countryCode, isOverseas,
-            role, battingHand, bowlingStyle, imageUrl
+            role, battingHand, bowlingStyle, imageUrl, statsId
           ]
         );
         total++;

@@ -36,7 +36,7 @@ function AppShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100 dark:bg-[#060B16] text-slate-900 dark:text-slate-100 arena-backdrop transition-colors">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-app)] text-[var(--text-main)] arena-backdrop transition-colors">
       <Navbar
         onHome={currentRoom ? (roomBack?.fn || leaveToHome) : null}
         backTitle={roomBack?.label || 'Back to Home'}
@@ -49,10 +49,10 @@ function AppShell() {
           <HomePage onEnterRoom={enterRoom} />
         )}
       </main>
-      <footer className="border-t border-slate-200 dark:border-slate-800/70 bg-white/70 dark:bg-[#060B16] py-3 px-4">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-3 px-4">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
           <span>
-            Made by <strong className="text-slate-800 dark:text-slate-200 font-semibold">Bhuvaneshwaran</strong>
+            Made by <strong className="text-[var(--text-main)] font-semibold">Bhuvaneshwaran</strong>
           </span>
           <span aria-hidden="true">·</span>
           <span>Contact</span>
@@ -60,7 +60,7 @@ function AppShell() {
             href="mailto:bhuvaneshwaran141206@gmail.com"
             title="Email bhuvaneshwaran141206@gmail.com"
             aria-label="Email Bhuvaneshwaran via Gmail"
-            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] hover:border-cyan-400/60 text-slate-700 dark:text-slate-200 transition"
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--accent-tab)] text-[var(--text-main)] transition"
           >
             <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
               <path fill="#4285F4" d="M3 6.75V18a1.5 1.5 0 0 0 1.5 1.5H6v-8.25L3 9z" />

@@ -3,6 +3,8 @@ import { randomInt, randomUUID } from 'crypto';
 import { pool, query, withTransaction } from '../db/pool.js';
 import { AUCTION_CONSTANTS, TEAM_MAP, TEAMS } from '../constants/teams.js';
 import { computeRoomAwards } from './awards.js';
+import { computeBestXILeaderboard } from './leaderboard.js';
+import { getPlayerStatsById } from './playerStats.js';
 import {
   calculateTradeSettlement,
   getNextBidAmount,
@@ -145,7 +147,7 @@ class RoomManager {
           rp.id AS room_player_id, rp.player_id, rp.status, rp.team_code, rp.sold_price, rp.available_for_trade, rp.sold_at,
           p.name, p.set_name, p.set_order, p.player_order, p.is_accelerated, p.base_price,
           p.nationality, p.country_code, p.is_overseas, p.role, p.batting_hand, p.bowling_style, p.image_url,
-          p.tier, p.score
+          p.tier, p.score, p.stats_id
         FROM room_players rp
         JOIN players p ON p.id = rp.player_id
         WHERE rp.room_id = $1
@@ -223,10 +225,18 @@ class RoomManager {
       };
     });
 
-    const nextBidAmount = currentPlayer
-      ? getNextBidAmount(currentPlayer.base_price, room.current_bid, room.highest_bidder_team_code)
+    const enrichedCurrentPlayer = currentPlayer
+      ? {
+          ...currentPlayer,
+          stats: getPlayerStatsById(currentPlayer.stats_id)
+        }
+      : null;
+
+    const nextBidAmount = enrichedCurrentPlayer
+      ? getNextBidAmount(enrichedCurrentPlayer.base_price, room.current_bid, room.highest_bidder_team_code)
       : 0;
     const { hikeCooldownEndsAt, hikeCooldownMs } = this.getHikeCooldownState(room.code);
+    const leaderboard = room.status === 'results' ? computeBestXILeaderboard(teams) : null;
 
     return {
       room: {
@@ -238,11 +248,12 @@ class RoomManager {
       },
       teams,
       participants: participantsRes.rows,
-      currentPlayer,
+      currentPlayer: enrichedCurrentPlayer,
       sets: Array.from(setsMap.values()),
       roomPlayers: playersRes.rows,
       trades: tradesRes.rows,
-      chatMessages: chatRes.rows
+      chatMessages: chatRes.rows,
+      leaderboard
     };
   }
 
@@ -286,10 +297,19 @@ class RoomManager {
     }
 
     await withTransaction(async (client) => {
+      const defaultSettings = {
+        bidTimerSec: 10,
+        minSquad: 18,
+        maxSquad: 25,
+        maxPlayerPrice: 0,
+        max15CrPlayers: 3,
+        max20CrPlayers: 1,
+        lateJoin: true
+      };
       const roomRes = await client.query(
-        `INSERT INTO rooms (code, type, status, host_session_id)
-         VALUES ($1, $2, 'waiting', $3) RETURNING *`,
-        [code, cleanType, sessionId]
+        `INSERT INTO rooms (code, type, status, host_session_id, settings)
+         VALUES ($1, $2, 'waiting', $3, $4) RETURNING *`,
+        [code, cleanType, sessionId, JSON.stringify(defaultSettings)]
       );
       const room = roomRes.rows[0];
 
@@ -771,11 +791,39 @@ class RoomManager {
         }
       }
 
-      const newSettings = { bidTimerSec, minSquad, maxSquad, maxPlayerPrice, lateJoin };
+      const cur15Cap = room.settings?.max15CrPlayers === undefined ? 3 : Number(room.settings.max15CrPlayers || 0);
+      const cur20Cap = room.settings?.max20CrPlayers === undefined ? 1 : Number(room.settings.max20CrPlayers || 0);
+      const isPreAuction = room.status === 'waiting' || room.status === 'countdown';
+
+      let max15CrPlayers = cur15Cap;
+      let max20CrPlayers = cur20Cap;
+      if (settings.max15CrPlayers !== undefined || settings.max20CrPlayers !== undefined) {
+        const req15 = settings.max15CrPlayers === undefined || settings.max15CrPlayers === null
+          ? cur15Cap
+          : Math.max(0, Math.min(25, Math.round(Number(settings.max15CrPlayers || 0))));
+        const req20 = settings.max20CrPlayers === undefined || settings.max20CrPlayers === null
+          ? cur20Cap
+          : Math.max(0, Math.min(25, Math.round(Number(settings.max20CrPlayers || 0))));
+        if (!isPreAuction && (req15 !== cur15Cap || req20 !== cur20Cap)) {
+          throw new Error('₹15 Cr+ and ₹20 Cr+ team caps can only be changed before the auction starts.');
+        }
+        max15CrPlayers = req15;
+        max20CrPlayers = req20;
+      }
+
+      const newSettings = {
+        bidTimerSec,
+        minSquad,
+        maxSquad,
+        maxPlayerPrice,
+        max15CrPlayers,
+        max20CrPlayers,
+        lateJoin
+      };
       await query('UPDATE rooms SET settings = $1 WHERE id = $2', [JSON.stringify(newSettings), room.id]);
       await this.addSystemMessage(
         room.id,
-        `Room settings updated (Timer: ${bidTimerSec}s, Squad: ${minSquad}-${maxSquad}${maxPlayerPrice > 0 ? `, Max/Player: ₹${maxPlayerPrice / 100} Cr` : ''}, Late Join: ${lateJoin ? 'On' : 'Off'}).`
+        `Room settings updated (Timer: ${bidTimerSec}s, Squad: ${minSquad}-${maxSquad}${maxPlayerPrice > 0 ? `, Max/Player: ₹${maxPlayerPrice / 100} Cr` : ''}, 15Cr+: ${max15CrPlayers > 0 ? max15CrPlayers : 'Off'}, 20Cr+: ${max20CrPlayers > 0 ? max20CrPlayers : 'Off'}, Late Join: ${lateJoin ? 'On' : 'Off'}).`
       );
       await this.broadcastState(code);
     });
@@ -969,7 +1017,7 @@ class RoomManager {
       const [teamRes, squadRes] = await Promise.all([
         query('SELECT * FROM room_teams WHERE room_id = $1 AND team_code = $2', [room.id, row.p_team_code]),
         query(
-          `SELECT rp.player_id, p.is_overseas
+          `SELECT rp.player_id, rp.sold_price, p.is_overseas
            FROM room_players rp
            JOIN players p ON p.id = rp.player_id
            WHERE rp.room_id = $1 AND rp.team_code = $2 AND rp.status = 'sold'`,
@@ -1085,9 +1133,20 @@ class RoomManager {
              WHERE room_id = $2 AND team_code = $3`,
             [price, room.id, winnerCode, AUCTION_CONSTANTS.STARTING_PURSE_LAKHS]
           );
+          const ownerRes = await client.query(
+            `SELECT pt.username
+             FROM room_teams rt
+             JOIN participants pt ON pt.room_id = rt.room_id AND pt.session_id = rt.owner_session_id
+             WHERE rt.room_id = $1 AND rt.team_code = $2`,
+            [room.id, winnerCode]
+          );
+          const ownerUsername = ownerRes.rows[0]?.username;
+          const buyerLabel = ownerUsername
+            ? `${TEAM_MAP[winnerCode].city} (${ownerUsername})`
+            : TEAM_MAP[winnerCode].city;
           await this.addSystemMessage(
             room.id,
-            `${TEAM_MAP[winnerCode].city} bought ${player.name} for ${formatLakhs(price)}.`,
+            `${buyerLabel} bought ${player.name} for ${formatLakhs(price)}`,
             client
           );
           outcome = { type: 'sold', player, teamCode: winnerCode, price };
@@ -1115,15 +1174,30 @@ class RoomManager {
 
       if (!outcome) return;
 
+      const nextPreviewRes = await query(
+        `SELECT rp.player_id, p.name, p.image_url
+         FROM room_players rp
+         JOIN players p ON p.id = rp.player_id
+         WHERE rp.room_id = $1 AND rp.status = 'upcoming'
+         ORDER BY p.set_order ASC, COALESCE(rp.auction_order, p.player_order) ASC
+         LIMIT 1`,
+        [outcome.type === 'sold' || outcome.type === 'unsold' ? (await this.getRoomByCode(code))?.id : null]
+      );
+      const nextPlayerPreview = nextPreviewRes.rows[0] || null;
+
       if (this.io) {
         if (outcome.type === 'sold') {
           this.io.to(code).emit('player:sold', {
             player: outcome.player,
             teamCode: outcome.teamCode,
-            price: outcome.price
+            price: outcome.price,
+            nextPlayerPreview
           });
         } else {
-          this.io.to(code).emit('player:unsold', { player: outcome.player });
+          this.io.to(code).emit('player:unsold', {
+            player: outcome.player,
+            nextPlayerPreview
+          });
         }
       }
 
@@ -1354,8 +1428,8 @@ class RoomManager {
       if (room.status !== 'live' && room.status !== 'paused') {
         throw new Error('Re-auction is only available while the auction is live or paused.');
       }
-      if (!this.isHostOrCoHost(room, sessionId)) {
-        throw new Error('Only host or co-host can re-auction a player.');
+      if (!this.isEffectiveHost(room, sessionId)) {
+        throw new Error('Only the main host can undo a sale / re-auction a player.');
       }
       if (room.current_player_id === pid) {
         throw new Error('Player is currently active on the block. Use Restart Bid instead.');

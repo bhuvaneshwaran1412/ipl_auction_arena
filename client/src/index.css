@@ -2,26 +2,64 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --bg-app: #EEF4F5;
+  --bg-surface: #E1ECEE;
+  --bg-card: #FFFFFF;
+  --bg-card-elevated: #F5F9FA;
+  --border-subtle: #C5D7DC;
+  --text-main: #0F232B;
+  --text-muted: #4D6872;
+  --accent-primary: #F4A261;
+  --accent-primary-hover: #E9924C;
+  --accent-primary-text: #000000;
+  --accent-tab: #2A9D8F;
+  --accent-price: #9A6E12;
+  --danger: #EF4444;
+  --danger-text: #000000;
+}
+
+html.dark {
+  --bg-app: #132A33;
+  --bg-surface: #0E2027;
+  --bg-card: #264653;
+  --bg-card-elevated: #2D5362;
+  --border-subtle: rgba(180, 198, 204, 0.2);
+  --text-main: #FFFFFF;
+  --text-muted: #B4C6CC;
+  --accent-primary: #F4A261;
+  --accent-primary-hover: #F7B179;
+  --accent-primary-text: #000000;
+  --accent-tab: #2A9D8F;
+  --accent-price: #E9C46A;
+  --danger: #EF4444;
+  --danger-text: #000000;
+}
+
 @layer base {
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Barlow', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-app);
+    color: var(--text-main);
     overflow-x: hidden;
   }
-  h1, h2, h3, .font-display {
-    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-    letter-spacing: -0.02em;
+  h1, h2, h3, .font-display, .font-price {
+    font-family: 'Barlow Condensed', 'Barlow', system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
   }
   .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-family: 'Barlow', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
   }
 }
 
 .arena-backdrop {
-  background-image: radial-gradient(ellipse 80% 35% at 50% -5%, rgba(6, 182, 212, 0.09), transparent 65%);
+  background-image: radial-gradient(ellipse 80% 35% at 50% -5%, rgba(42, 157, 143, 0.14), transparent 65%);
 }
 
 html:not(.dark) .arena-backdrop {
-  background-image: radial-gradient(ellipse 80% 35% at 50% -5%, rgba(8, 145, 178, 0.06), transparent 65%);
+  background-image: radial-gradient(ellipse 80% 35% at 50% -5%, rgba(42, 157, 143, 0.08), transparent 65%);
 }
 
 @keyframes pulse-fast {

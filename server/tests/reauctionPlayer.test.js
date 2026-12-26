@@ -20,7 +20,7 @@ after(async () => {
   await pool.end();
 });
 
-test('Host and co-host can re-auction a spammed sold player (refunds purse, clears spam bids, queues as next player); regular owner cannot', async () => {
+test('Only main host can re-auction a spammed sold player (refunds purse, clears spam bids, queues as next player); co-host and regular owner cannot', async () => {
   const hostSession = `reauc-host-${Date.now()}`;
   const coHostSession = `reauc-co-${Date.now()}`;
   const normalSession = `reauc-own-${Date.now()}`;
@@ -62,11 +62,17 @@ test('Host and co-host can re-auction a spammed sold player (refunds purse, clea
     // Regular owner cannot re-auction
     await assert.rejects(
       () => roomManager.reauctionPlayer({ roomCode: code, sessionId: normalSession, playerId: spammedPlayer.player_id }),
-      /Only host or co-host/i
+      /Only the main host/i
     );
 
-    // Co-host CAN re-auction spammedPlayer
-    await roomManager.reauctionPlayer({ roomCode: code, sessionId: coHostSession, playerId: spammedPlayer.player_id });
+    // Co-host CANNOT re-auction (undo-sale is host only)
+    await assert.rejects(
+      () => roomManager.reauctionPlayer({ roomCode: code, sessionId: coHostSession, playerId: spammedPlayer.player_id }),
+      /Only the main host/i
+    );
+
+    // Main Host CAN re-auction spammedPlayer
+    await roomManager.reauctionPlayer({ roomCode: code, sessionId: hostSession, playerId: spammedPlayer.player_id });
 
     // RCB purse fully refunded, squad cleared, old spam bids removed
     st = await roomManager.getRoomState(code);
