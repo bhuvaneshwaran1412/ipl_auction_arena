@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Copy, Check, Settings, Play, Pause, Square, Gavel,
-  Users, ArrowLeftRight, MessageSquare, ShieldAlert, XCircle, Layers, Share2, RotateCcw, ArrowLeft, X, Star, Trophy
+  Users, ArrowLeftRight, MessageSquare, ShieldAlert, XCircle, Layers, Share2, RotateCcw, ArrowLeft, X, Star, Trophy, Eye
 } from 'lucide-react';
 import { useSocket } from '../context/SocketContext.jsx';
 import { useSound } from '../context/SoundContext.jsx';
@@ -465,7 +465,10 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const isEffectiveHost = room.host_session_id === sessionId || room.temp_host_session_id === sessionId;
   const isHostOrCoHost = isEffectiveHost || room.co_host_session_id === sessionId;
   const occupiedCount = teams.filter((t) => t.owner_session_id).length;
-  const onlineCount = participants.filter((p) => p.is_online).length;
+  const playerParticipants = participants.filter((p) => Boolean(p.team_code));
+  const spectatorParticipants = participants.filter((p) => !p.team_code);
+  const onlinePlayerCount = playerParticipants.filter((p) => p.is_online).length;
+  const onlineSpectatorCount = spectatorParticipants.filter((p) => p.is_online).length;
   const pendingTradesForMe = trades.filter((tr) => tr.status === 'pending' && tr.target_team === myTeamCode).length;
 
   if (room.status === 'results') {
@@ -731,9 +734,21 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
           <span className="font-mono font-semibold text-xs text-cyan-400 shrink-0">
             #{room.code}
           </span>
-          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
-            {onlineCount}/{participants.length}
+          <span
+            className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0"
+            title="Online players (max 10 teams)"
+          >
+            {onlinePlayerCount}/{occupiedCount}
           </span>
+          {spectatorParticipants.length > 0 && (
+            <span
+              className="inline-flex items-center gap-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0"
+              title={`${onlineSpectatorCount} online spectator${onlineSpectatorCount === 1 ? '' : 's'}`}
+            >
+              <Eye className="w-3 h-3" />
+              {onlineSpectatorCount}
+            </span>
+          )}
           <button
             onClick={copyInvite}
             className="touch-manipulation inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] text-slate-600 dark:text-slate-300 transition shrink-0"
