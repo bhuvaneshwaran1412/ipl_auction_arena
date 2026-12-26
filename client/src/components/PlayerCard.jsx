@@ -177,8 +177,38 @@ export function BidDock({
   const highestTeam = highestBidderTeamCode ? TEAM_MAP[highestBidderTeamCode] : null;
   const hikeBase = currentBid > 0 ? currentBid : (player?.base_price || 0);
 
+  const max15Cap = settings?.max15CrPlayers === undefined ? 3 : Number(settings.max15CrPlayers || 0);
+  const max20Cap = settings?.max20CrPlayers === undefined ? 1 : Number(settings.max20CrPlayers || 0);
+  const mySquadList = myTeam?.squad || [];
+  const used15 = mySquadList.filter((p) => Number(p.sold_price || 0) >= 1500).length;
+  const used20 = mySquadList.filter((p) => Number(p.sold_price || 0) >= 2000).length;
+  const left15 = Math.max(0, max15Cap - used15);
+  const left20 = Math.max(0, max20Cap - used20);
+  const maxSafeBid =
+    settings?.maxPlayerPrice > 0 ? Math.min(maxAffordableBid, settings.maxPlayerPrice) : maxAffordableBid;
+
   return (
     <div className="bg-[var(--bg-card)] border-t border-[var(--border-subtle)]">
+      {!isSpectator && myTeam && (
+        <div className="px-2.5 py-0.5 sm:px-3.5 bg-[var(--bg-surface)]/80 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[10px] font-mono text-[var(--text-muted)]">
+          <span className="truncate">
+            Max Safe:{' '}
+            <strong className="text-[var(--accent-price)]">{formatLakhs(maxSafeBid)}</strong>
+          </span>
+          <span className="shrink-0 flex items-center gap-2">
+            {max15Cap > 0 && (
+              <span>
+                ₹15Cr+ <strong className={left15 === 0 ? 'text-[var(--accent-primary)]' : 'text-[var(--text-main)]'}>{left15}/{max15Cap}</strong>
+              </span>
+            )}
+            {max20Cap > 0 && (
+              <span>
+                ₹20Cr+ <strong className={left20 === 0 ? 'text-[var(--accent-primary)]' : 'text-[var(--text-main)]'}>{left20}/{max20Cap}</strong>
+              </span>
+            )}
+          </span>
+        </div>
+      )}
       {!isSpectator && player && (
         <div className="px-2.5 pt-1.5 pb-1 sm:px-3.5 flex items-center gap-1.5 overflow-x-auto">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] shrink-0 mr-0.5">
@@ -294,6 +324,7 @@ export default function PlayerCard({
   saleOutcome = null,
   recentBids = [],
   phaseEndsAt,
+  serverClockOffsetMs = 0,
   totalDurationSec = 10,
   secondsLeft = 0,
   isPaused = false,
@@ -327,7 +358,8 @@ export default function PlayerCard({
     const endMs = new Date(phaseEndsAt).getTime();
 
     const tick = () => {
-      const rem = Math.max(0, endMs - Date.now());
+      const correctedNow = Date.now() + serverClockOffsetMs;
+      const rem = Math.max(0, endMs - correctedNow);
       const pct = Math.min(100, (rem / totalMs) * 100);
       setProgress(pct);
       if (rem > 0) rafId = requestAnimationFrame(tick);
@@ -335,7 +367,7 @@ export default function PlayerCard({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [phaseEndsAt, totalDurationSec, isPaused, pausedRemainingMs]);
+  }, [phaseEndsAt, serverClockOffsetMs, totalDurationSec, isPaused, pausedRemainingMs]);
 
   const highestTeam = highestBidderTeamCode ? TEAM_MAP[highestBidderTeamCode] : null;
   const flag = player ? getCountryFlag(player.country_code, player.nationality) : '';

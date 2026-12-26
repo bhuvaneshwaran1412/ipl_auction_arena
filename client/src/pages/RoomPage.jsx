@@ -54,6 +54,8 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
   const [recentBids, setRecentBids] = useState([]);
   const [copied, setCopied] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
+  const serverClockOffsetRef = useRef(0);
   const [saleOutcome, setSaleOutcome] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const saleTimerRef = useRef(null);
@@ -155,6 +157,11 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     if (!socket) return;
 
     const onState = (newState) => {
+      if (newState?.room?.serverNow) {
+        const offset = Number(newState.room.serverNow) - Date.now();
+        serverClockOffsetRef.current = offset;
+        setServerClockOffsetMs(offset);
+      }
       if (newState?.room?.current_player_id) {
         if (saleTimerRef.current) clearTimeout(saleTimerRef.current);
         setSaleOutcome(null);
@@ -169,7 +176,12 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     const onChat = (msg) => {
       setState((prev) => (prev ? { ...prev, chatMessages: [...prev.chatMessages, msg] } : prev));
     };
-    const onBid = ({ teamCode, amount, phaseEndsAt, nextBidAmount, hikeCooldownEndsAt, hikeCooldownMs }) => {
+    const onBid = ({ teamCode, amount, phaseEndsAt, serverNow, nextBidAmount, hikeCooldownEndsAt, hikeCooldownMs }) => {
+      if (serverNow) {
+        const offset = Number(serverNow) - Date.now();
+        serverClockOffsetRef.current = offset;
+        setServerClockOffsetMs(offset);
+      }
       play('bid');
       if (navigator.vibrate) navigator.vibrate(15);
       setRecentBids((prev) => [...prev.slice(-2), { teamCode, amount }]);
@@ -299,7 +311,8 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     }
 
     const update = () => {
-      const diff = Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / 1000));
+      const correctedNow = Date.now() + serverClockOffsetRef.current;
+      const diff = Math.max(0, Math.ceil((new Date(endsAt).getTime() - correctedNow) / 1000));
       setSecondsLeft(diff);
       if (diff > 0 && diff <= 3 && diff !== lastTickRef.current && state?.room?.status === 'live') {
         lastTickRef.current = diff;
@@ -308,7 +321,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
     };
 
     update();
-    const id = setInterval(update, 150);
+    const id = setInterval(update, 80);
     return () => clearInterval(id);
   }, [state?.room?.phase_ends_at, state?.room?.status, play]);
 
@@ -1106,6 +1119,7 @@ export default function RoomPage({ roomCode, onLeaveRoom, onRegisterBack }) {
                       saleOutcome={saleOutcome}
                       recentBids={recentBids}
                       phaseEndsAt={room.phase_ends_at}
+                      serverClockOffsetMs={serverClockOffsetMs}
                       totalDurationSec={totalDurationSec}
                       secondsLeft={secondsLeft}
                       isPaused={room.status === 'paused'}

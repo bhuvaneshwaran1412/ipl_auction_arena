@@ -159,17 +159,28 @@ export default function RoomSettingsModal({ settings, roomStatus = 'waiting', on
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
-              Normal Auction Timer (seconds)
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1.5">
+              Normal Auction Timer
             </label>
-            <input
-              type="number"
-              min={5}
-              max={60}
-              value={bidTimerSec}
-              onChange={(e) => setBidTimerSec(e.target.value)}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)]"
-            />
+            <div className="grid grid-cols-4 gap-1.5">
+              {[5, 10, 15, 30].map((sec) => {
+                const active = Number(bidTimerSec) === sec;
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setBidTimerSec(sec)}
+                    className={`touch-manipulation py-2 rounded-lg border text-xs font-mono font-bold transition ${
+                      active
+                        ? 'border-[var(--accent-tab)] bg-[var(--accent-tab)] text-white'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--accent-tab)]'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -177,44 +188,68 @@ export default function RoomSettingsModal({ settings, roomStatus = 'waiting', on
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
                 Min Squad Size
               </label>
-              <input
-                type="number"
-                min={1}
-                max={25}
-                value={minSquad}
-                onChange={(e) => setMinSquad(e.target.value)}
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)]"
-              />
+              <select
+                value={Number(minSquad)}
+                onChange={(e) => {
+                  const nextMin = Number(e.target.value);
+                  setMinSquad(nextMin);
+                  if (Number(maxSquad) < nextMin) setMaxSquad(nextMin);
+                }}
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)] font-mono"
+              >
+                {Array.from({ length: 25 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n} players
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
                 Max Squad Size
               </label>
-              <input
-                type="number"
-                min={minSquad}
-                max={35}
-                value={maxSquad}
-                onChange={(e) => setMaxSquad(e.target.value)}
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)]"
-              />
+              <select
+                value={Number(maxSquad)}
+                onChange={(e) => setMaxSquad(Number(e.target.value))}
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)] font-mono"
+              >
+                {Array.from({ length: 35 - Number(minSquad) + 1 }, (_, i) => Number(minSquad) + i).map((n) => (
+                  <option key={n} value={n}>
+                    {n} players
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
-              Max Purse per Player (Cr, optional)
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1.5">
+              Max Purse per Player
             </label>
-            <input
-              type="number"
-              min={1}
-              max={120}
-              step="0.5"
-              placeholder="No limit (e.g. 25)"
-              value={maxPlayerPriceCr}
-              onChange={(e) => setMaxPlayerPriceCr(e.target.value)}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)]"
-            />
+            <div className="grid grid-cols-4 gap-1.5">
+              {[
+                { label: 'Off', val: '' },
+                { label: '15 Cr', val: '15' },
+                { label: '20 Cr', val: '20' },
+                { label: '25 Cr', val: '25' }
+              ].map((opt) => {
+                const active = String(maxPlayerPriceCr || '') === opt.val;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setMaxPlayerPriceCr(opt.val)}
+                    className={`touch-manipulation py-2 rounded-lg border text-xs font-mono font-bold transition ${
+                      active
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-black'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--accent-tab)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5">

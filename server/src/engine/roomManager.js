@@ -244,6 +244,7 @@ class RoomManager {
         nextBidAmount,
         hikeCooldownEndsAt,
         hikeCooldownMs,
+        serverNow: Date.now(),
         pausedRemainingMs: room.paused_remaining_ms ?? this.pausedRemainingMs.get(room.code) ?? null
       },
       teams,
@@ -972,8 +973,8 @@ class RoomManager {
       );
     });
 
-    this._schedulePlayerResolution(roomCode, durationSec * 1000);
     await this.broadcastState(roomCode);
+    this._schedulePlayerResolution(roomCode, Math.max(250, endsAt.getTime() - Date.now()));
   }
 
   _schedulePlayerResolution(roomCode, delayMs) {
@@ -1080,7 +1081,7 @@ class RoomManager {
       }
       const { hikeCooldownEndsAt, hikeCooldownMs } = this.getHikeCooldownState(code);
 
-      this._schedulePlayerResolution(code, durationSec * 1000);
+      this._schedulePlayerResolution(code, Math.max(250, endsAt.getTime() - Date.now()));
 
       const nextBidAmount = getNextBidAmount(currentPlayer.base_price, numericBid, team.team_code);
       if (this.io) {
@@ -1089,6 +1090,7 @@ class RoomManager {
           amount: numericBid,
           playerId: currentPlayer.id,
           phaseEndsAt: endsAt.toISOString(),
+          serverNow: Date.now(),
           nextBidAmount,
           isHike,
           hikeCooldownEndsAt,
